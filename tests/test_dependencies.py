@@ -2,6 +2,8 @@
 
 from datetime import datetime, timedelta, timezone
 
+import pandas as pd
+
 from sre_pca import fault, prom, scenario
 
 T0 = datetime(2026, 11, 27, 19, 0, tzinfo=timezone.utc)
@@ -90,3 +92,16 @@ def test_features_default_is_the_eleven_descriptors():
     ]
     assert 'job="db"' in prom.DEPENDENCY_QUERIES["db_query_p95"]
     assert 'job="demo-app"' in prom.DEPENDENCY_QUERIES["external_lat_p95"]
+    pool = prom.DEPENDENCY_QUERIES["db_pool_used_frac"]
+    assert pool.count('job="db"') == 2
+    assert "max(db_pool_size" not in pool
+    assert "or vector(0)" in prom.DEPENDENCY_QUERIES["external_error_ratio"]
+
+
+def test_empty_prometheus_series_keeps_a_utc_index():
+    empty = prom._to_series([], "db_pool_used_frac")
+    assert isinstance(empty.index, pd.DatetimeIndex)
+    assert str(empty.index.tz) == "UTC"
+    filled = prom._to_series([{"metric": {}, "values": [[1_700_000_000, "1"]]}], "db_query_p95")
+    frame = pd.DataFrame({"db_query_p95": filled, "db_pool_used_frac": empty})
+    assert isinstance(frame.index, pd.DatetimeIndex)

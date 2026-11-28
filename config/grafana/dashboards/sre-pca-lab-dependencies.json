@@ -165,7 +165,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "refId": "A",
-          "expr": "avg_over_time(db_pool_in_use{job=\"db\"}[1m]) / clamp_min(max(db_pool_size{job=\"db\"}), 1)",
+          "expr": "avg_over_time(db_pool_in_use{job=\"db\"}[1m]) / clamp_min(avg_over_time(db_pool_size{job=\"db\"}[1m]), 1)",
           "legendFormat": "pool used"
         }
       ]
@@ -199,7 +199,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "refId": "B",
-          "expr": "sum(rate(demo_external_requests_total{job=\"demo-app\",status=~\"5..\"}[1m])) / clamp_min(sum(rate(demo_external_requests_total{job=\"demo-app\"}[1m])), 1e-9)",
+          "expr": "(sum(rate(demo_external_requests_total{job=\"demo-app\",status=~\"5..\"}[1m])) or vector(0)) / clamp_min(sum(rate(demo_external_requests_total{job=\"demo-app\"}[1m])), 1e-9)",
           "legendFormat": "error ratio"
         }
       ]

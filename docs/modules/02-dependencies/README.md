@@ -16,3 +16,5 @@ You are done with lesson 1 when:
 - The app fit flags `db-scan`, `db-lock`, and `external`, and its contributors stay inside the original 11.
 - The dependency fit leads with a `db_*` series on the database chapters and an `external_*` series on the black-box chapter.
 - You can say when the named contributor is the dependency series, and when it is the leftover of a pair the baseline learned.
+
+On run `20261128T210537Z`, the wider fit named `db_query_p95` on 19 `db-scan` samples and `external_lat_p95` on 19 `external` samples. `db-lock` named `inflight` on 18 samples in both fits, because lock wait and pool use moved with in-flight. Open that run in the starter notebook with `RUN_ID` set and `FEATURES = "both"`.

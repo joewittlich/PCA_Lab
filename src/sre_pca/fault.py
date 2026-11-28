@@ -39,6 +39,8 @@ def call(path: str, method: str = "POST", **params) -> dict:
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace").strip()
         raise SystemExit(f"{method} {APP_URL}{path} failed: HTTP {exc.code} {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise SystemExit(f"{method} {APP_URL}{path} failed: {exc}") from exc
 
 
 def _on(value: str | None) -> str:

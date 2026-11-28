@@ -224,6 +224,7 @@ The notebook walks through each step with the math: it pulls data from the Prome
 baseline, then shows the scree plot, the PC1/PC2 scatter, reconstruction error over time with fault shading, and the **inverse
 transform** (x = μ + σ ⊙ zWᵀ), including a check that the back-calculated point projects back to where you chose.
 If Prometheus isn't running, it uses synthetic data, so you can explore it before Docker works.
+Set `RUN_ID` to a manifest id and `FEATURES` to `"both"` to recompute a module 2 lesson window on the original 11 descriptors and the dependency series. An empty `RUN_ID` stays on the original 11.
 `notebooks/make_notebook.py` regenerates the notebook from code.
 To check notebook execution from a terminal, run `uv run pytest -q tests/test_notebook.py`.
 On Windows, this test uses a dedicated event loop to read messages from the Jupyter kernel.

@@ -79,6 +79,32 @@ Read the chapter table in each `summary.json`.
 
 Do not require the app fit to name `lat_p95`. The largest residual is what the kept components left over. On the module 1 long run, the error chapter named node memory and the CPU chapter named request rate. If a database chapter still leads with an app series, that database series moved in step with an app series and stayed inside the kept components. Say so. Leave the descriptor list as it is.
 
+Run `20261128T210537Z` did that. `baseline_rule` was `manifest` in both reports. The counts below are flagged samples. A name can appear first in the command output and still cover only one sample.
+
+`db_lock_wait` and `db_pool_used_frac` moved with `inflight`, so they stayed inside the kept components and the lock chapter named `inflight` on 18 of 20 samples. On `external`, the dependency fit named `external_lat_p95` on 19 of 20 samples. `external_error_ratio` was not the largest residual. The reports are `reports/module2-short-app/` and `reports/module2-short/`.
+
+| Chapter | App fit | Dependency fit |
+|---|---|---|
+| db-scan | `inflight` 9, `node_load1` 5, `app_rss_mb` 2 | `db_query_p95` 19 |
+| db-lock | `inflight` 18 | `inflight` 18 |
+| external | `error_ratio` 19 | `external_lat_p95` 19 |
+
+## 3a. Open that window in the notebook
+
+`analyze` writes the saved report. The starter notebook recomputes the same manifest window so you can see the loadings behind those counts.
+
+```powershell
+.\scripts\lab.ps1 notebook
+```
+
+```bash
+./scripts/lab.sh notebook
+```
+
+In the settings cell, set `RUN_ID` to the id the scenario printed and `FEATURES` to `"both"`. For this recorded run that id is `20261128T210537Z`. Run all cells. The dependency-loadings cell prints both chapter tables with `flagged_samples`, then the loadings of `inflight`, `db_query_p95`, `db_lock_wait`, `db_pool_used_frac`, `external_lat_p95`, and `external_error_ratio`.
+
+`db_query_p95` carries little of the kept components, so the scan chapter names it. `db_lock_wait` and `db_pool_used_frac` point the same way as `inflight`, so the lock chapter names `inflight`. Sections 6 to 8 stay on the app fit. Leave `RUN_ID` empty to keep the original 11-descriptor lookback.
+
 ## 4. Stop
 
 `down-dependencies` stops this stack, including `db` and `external`. A plain `down` does not know about those two containers.

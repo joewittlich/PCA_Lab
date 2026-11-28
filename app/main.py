@@ -28,6 +28,9 @@ Env defaults: FAULT_LATENCY_MS, FAULT_CPU (true/false), FAULT_ERROR_RATE, BASE_E
 
 from __future__ import annotations
 
+import asyncio
+import concurrent.futures
+import functools
 import hashlib
 import logging
 import os
@@ -298,6 +301,16 @@ def _forward(base: str, path: str, **params: float | str | bool) -> None:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+# /api/items holds the server threadpool for the whole database wait. Fault calls use this
+# pool instead, so a full pool cannot stop the scenario from turning a fault off.
+_CONTROL = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="control")
+
+
+async def _forward_async(base: str, path: str, **params: float | str | bool) -> None:
+    loop = asyncio.get_running_loop()
+    await loop.run_in_executor(_CONTROL, functools.partial(_forward, base, path, **params))
+
+
 def _fault_once(s: dict) -> None:
     if BASE_ERROR_RATE > 0 and random.random() < BASE_ERROR_RATE:
         raise HTTPException(status_code=503, detail="background flake")
@@ -360,24 +373,25 @@ def do_work(n: int = 2000):
 
 
 @app.get("/healthz")
-def healthz():
+async def healthz():
     return {"ok": True}
 
 
 @app.get("/metrics")
-def prom_metrics():
+async def prom_metrics():
     _publish_fault_gauges()
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 # --------------------------------------------------------------------------- fault endpoints
+# These are async so they stay on the event loop while /api/items fills the threadpool.
 @app.get("/fault")
-def get_fault():
+async def get_fault():
     return faults.snapshot()
 
 
 @app.post("/fault/latency")
-def set_latency(ms: float = 300):
+async def set_latency(ms: float = 300):
     faults.latency_ms = max(0.0, ms)
     _publish_fault_gauges()
     log.info("fault latency_ms=%s", faults.latency_ms)
@@ -385,7 +399,7 @@ def set_latency(ms: float = 300):
 
 
 @app.post("/fault/cpu")
-def set_cpu(on: bool = True):
+async def set_cpu(on: bool = True):
     faults.set_cpu(on)
     _publish_fault_gauges()
     log.info("fault cpu_on=%s", faults.cpu_on)
@@ -393,7 +407,7 @@ def set_cpu(on: bool = True):
 
 
 @app.post("/fault/errors")
-def set_errors(rate: float = 0.2):
+async def set_errors(rate: float = 0.2):
     faults.error_rate = min(1.0, max(0.0, rate))
     _publish_fault_gauges()
     log.info("fault error_rate=%s", faults.error_rate)
@@ -401,7 +415,7 @@ def set_errors(rate: float = 0.2):
 
 
 @app.post("/fault/retries")
-def set_retries(count: int = 2):
+async def set_retries(count: int = 2):
     faults.retries = max(0, count)
     _publish_fault_gauges()
     log.info("fault retries=%s", faults.retries)
@@ -409,7 +423,7 @@ def set_retries(count: int = 2):
 
 
 @app.post("/fault/client-retries")
-def set_client_retries(count: int = 1):
+async def set_client_retries(count: int = 1):
     faults.client_retries = max(0, count)
     _publish_fault_gauges()
     log.info("fault client_retries=%s", faults.client_retries)
@@ -417,7 +431,7 @@ def set_client_retries(count: int = 1):
 
 
 @app.post("/fault/downstream")
-def set_downstream(ms: float = 2000):
+async def set_downstream(ms: float = 2000):
     faults.downstream_ms = max(0.0, ms)
     _publish_fault_gauges()
     log.info("fault downstream_ms=%s", faults.downstream_ms)
@@ -425,7 +439,7 @@ def set_downstream(ms: float = 2000):
 
 
 @app.post("/fault/timeout")
-def set_timeout(ms: float = 1000):
+async def set_timeout(ms: float = 1000):
     faults.timeout_ms = max(0.0, ms)
     _publish_fault_gauges()
     log.info("fault timeout_ms=%s", faults.timeout_ms)
@@ -433,7 +447,7 @@ def set_timeout(ms: float = 1000):
 
 
 @app.post("/fault/leak")
-def set_leak(mb: float | None = None, release: bool = False):
+async def set_leak(mb: float | None = None, release: bool = False):
     if release:
         faults.release_leak()
     elif mb is not None:
@@ -444,9 +458,9 @@ def set_leak(mb: float | None = None, release: bool = False):
 
 
 @app.post("/fault/db-scan")
-def set_db_scan(rows: float = 100000):
+async def set_db_scan(rows: float = 100000):
     rows = max(0.0, rows)
-    _forward(DB_URL, "/fault/scan", rows=rows)
+    await _forward_async(DB_URL, "/fault/scan", rows=rows)
     faults.db_scan_rows = rows
     _publish_fault_gauges()
     log.info("fault db_scan_rows=%s", faults.db_scan_rows)
@@ -454,8 +468,8 @@ def set_db_scan(rows: float = 100000):
 
 
 @app.post("/fault/db-lock")
-def set_db_lock(on: bool = True):
-    _forward(DB_URL, "/fault/lock", on=str(on).lower())
+async def set_db_lock(on: bool = True):
+    await _forward_async(DB_URL, "/fault/lock", on=str(on).lower())
     faults.db_lock = on
     _publish_fault_gauges()
     log.info("fault db_lock=%s", faults.db_lock)
@@ -463,9 +477,9 @@ def set_db_lock(on: bool = True):
 
 
 @app.post("/fault/external-latency")
-def set_external_latency(ms: float = 400):
+async def set_external_latency(ms: float = 400):
     ms = max(0.0, ms)
-    _forward(EXTERNAL_URL, "/fault/latency", ms=ms)
+    await _forward_async(EXTERNAL_URL, "/fault/latency", ms=ms)
     faults.external_latency_ms = ms
     _publish_fault_gauges()
     log.info("fault external_latency_ms=%s", faults.external_latency_ms)
@@ -473,9 +487,9 @@ def set_external_latency(ms: float = 400):
 
 
 @app.post("/fault/external-errors")
-def set_external_errors(rate: float = 0.4):
+async def set_external_errors(rate: float = 0.4):
     rate = min(1.0, max(0.0, rate))
-    _forward(EXTERNAL_URL, "/fault/errors", rate=rate)
+    await _forward_async(EXTERNAL_URL, "/fault/errors", rate=rate)
     faults.external_error_rate = rate
     _publish_fault_gauges()
     log.info("fault external_error_rate=%s", faults.external_error_rate)
@@ -483,7 +497,7 @@ def set_external_errors(rate: float = 0.4):
 
 
 @app.post("/fault/breaker")
-def set_breaker(on: bool = True):
+async def set_breaker(on: bool = True):
     """Record the flag. Lesson 2 is what makes an open breaker fail fast."""
     faults.breaker = on
     _publish_fault_gauges()
@@ -492,7 +506,7 @@ def set_breaker(on: bool = True):
 
 
 @app.post("/fault/reset")
-def reset():
+async def reset():
     faults.latency_ms = 0
     faults.error_rate = 0
     faults.retries = 0
@@ -510,7 +524,7 @@ def reset():
         if not base:
             continue
         try:
-            _forward(base, path)
+            await _forward_async(base, path)
         except HTTPException as exc:
             errors.append(str(exc.detail))
     _publish_fault_gauges()

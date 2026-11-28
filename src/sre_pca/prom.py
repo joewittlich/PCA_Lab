@@ -40,14 +40,15 @@ DEPENDENCY_QUERIES: dict[str, str] = {
     "db_query_p95": f"histogram_quantile(0.95, sum by (le) (rate(db_query_duration_seconds_bucket{{{_DB}}}{_RATE})))",
     "db_lock_wait": f"histogram_quantile(0.95, sum by (le) (rate(db_lock_wait_seconds_bucket{{{_DB}}}{_RATE})))",
     "db_pool_used_frac": (
-        f"avg_over_time(db_pool_in_use{{{_DB}}}{_RATE}) / clamp_min(max(db_pool_size{{{_DB}}}), 1)"
+        f"avg_over_time(db_pool_in_use{{{_DB}}}{_RATE})"
+        f" / clamp_min(avg_over_time(db_pool_size{{{_DB}}}{_RATE}), 1)"
     ),
     "external_lat_p95": (
         "histogram_quantile(0.95, sum by (le) (rate(demo_external_request_duration_seconds_bucket"
         f"{{{_APP}}}{_RATE})))"
     ),
     "external_error_ratio": (
-        f'sum(rate(demo_external_requests_total{{{_APP},status=~"5.."}}{_RATE}))'
+        f'(sum(rate(demo_external_requests_total{{{_APP},status=~"5.."}}{_RATE})) or vector(0))'
         f" / clamp_min(sum(rate(demo_external_requests_total{{{_APP}}}{_RATE})), 1e-9)"
     ),
 }
@@ -82,7 +83,8 @@ def query_range(expr: str, start: datetime, end: datetime, step: str = "15s", ur
 
 def _to_series(result: list[dict], name: str) -> pd.Series:
     if not result:
-        return pd.Series(dtype=float, name=name)
+        # An empty RangeIndex would collapse a later DatetimeIndex join into object timestamps.
+        return pd.Series(dtype=float, name=name, index=pd.DatetimeIndex([], tz="UTC"))
     if len(result) > 1:
         raise ValueError(f"query for {name!r} returned {len(result)} series; aggregate it to one")
     vals = np.array(result[0]["values"], dtype=object)
