@@ -30,16 +30,20 @@ def load_metrics(
     prom_url: str | None = None,
     start: datetime | None = None,
     end: datetime | None = None,
+    queries: dict[str, str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, str]:
     """Return (metrics, fault_flags, source_used). source: 'auto' | 'prometheus' | 'synthetic'.
 
     ``start`` and ``end`` bound the Prometheus query. With ``start`` omitted, the query is the
-    ``minutes`` before ``end`` (default: now). Synthetic data ignores both.
+    ``minutes`` before ``end`` (default: now). Synthetic data ignores both. ``queries`` selects
+    the Prometheus descriptors. The default is the original 11.
     """
     url = prom_url or prom.PROM_URL
     if source in ("auto", "prometheus"):
         if prom.is_up(url):
-            df, faults = prom.fetch_metrics(minutes=minutes, step=step, url=url, start=start, end=end)
+            df, faults = prom.fetch_metrics(
+                minutes=minutes, step=step, url=url, start=start, end=end, queries=queries,
+            )
             if df.dropna(how="all").shape[0] >= 20:
                 return df, faults, "prometheus"
             if source == "prometheus":

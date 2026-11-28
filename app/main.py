@@ -16,6 +16,11 @@ Fault toggles (HTTP):
   POST /fault/timeout?ms=1000       -> if downstream would take longer, return 504 at this budget
   POST /fault/leak?mb=64            -> hold this many extra megabytes (0 stops growing, memory stays)
   POST /fault/leak?release=true     -> free the held memory
+  POST /fault/db-scan?rows=100000   -> full scan on the module 2 database (0 = off)
+  POST /fault/db-lock?on=true       -> hold database pool slots so callers queue
+  POST /fault/external-latency?ms=400 -> delay the module 2 black box
+  POST /fault/external-errors?rate=0.4 -> fail a fraction of black-box calls
+  POST /fault/breaker?on=true       -> record the breaker flag (lesson 2 applies it)
   POST /fault/reset                 -> clear every fault except held leak memory
 
 Env defaults: FAULT_LATENCY_MS, FAULT_CPU (true/false), FAULT_ERROR_RATE, BASE_ERROR_RATE (background flake rate, default 0.002).
@@ -29,6 +34,9 @@ import os
 import random
 import threading
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
@@ -39,6 +47,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 
 def _env_bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
+
+
+DB_URL = os.getenv("DB_URL", "").strip().rstrip("/")
+EXTERNAL_URL = os.getenv("EXTERNAL_URL", "").strip().rstrip("/")
+DEPENDENCY_MODE = bool(DB_URL or EXTERNAL_URL)
 
 
 RETRY_BACKOFF_S = 0.25
@@ -57,6 +70,11 @@ class FaultState:
         self.timeout_ms = 0.0
         self.cpu_on = False
         self.leak_active = False
+        self.db_scan_rows = 0.0
+        self.db_lock = False
+        self.external_latency_ms = 0.0
+        self.external_error_rate = 0.0
+        self.breaker = False
         self._leak_chunks: list[bytearray] = []
         self._cpu_stop = threading.Event()
         self._cpu_threads: list[threading.Thread] = []
@@ -111,6 +129,11 @@ class FaultState:
             "timeout_ms": self.timeout_ms,
             "leak_mb": float(len(self._leak_chunks)),
             "leak_active": self.leak_active,
+            "db_scan_rows": self.db_scan_rows,
+            "db_lock": self.db_lock,
+            "external_latency_ms": self.external_latency_ms,
+            "external_error_rate": self.external_error_rate,
+            "breaker": self.breaker,
         }
 
 
@@ -128,6 +151,16 @@ INFLIGHT = Gauge("http_requests_in_flight", "In-flight HTTP requests")
 QUEUE = Gauge("demo_work_queue_depth", "Simulated internal work queue depth")
 FAULT = Gauge("demo_fault_active", "1 if a fault type is currently injected", ["type"])
 FAULT_VALUE = Gauge("demo_fault_value", "Configured fault magnitude", ["type"])
+EXTERNAL_LAT = Histogram(
+    "demo_external_request_duration_seconds",
+    "Client-side latency of calls to the external service",
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5),
+)
+EXTERNAL_REQS = Counter(
+    "demo_external_requests_total",
+    "Client-side results of calls to the external service",
+    ["status"],
+)
 
 
 def _publish_fault_gauges() -> None:
@@ -152,6 +185,21 @@ def _publish_fault_gauges() -> None:
         "timeout": s["timeout_ms"],
         "leak": s["leak_mb"],
     }
+    if DEPENDENCY_MODE:
+        active.update({
+            "db_scan": s["db_scan_rows"] > 0,
+            "db_lock": s["db_lock"],
+            "external_latency": s["external_latency_ms"] > 0,
+            "external_errors": s["external_error_rate"] > 0,
+            "breaker": s["breaker"],
+        })
+        values.update({
+            "db_scan": s["db_scan_rows"],
+            "db_lock": 1 if s["db_lock"] else 0,
+            "external_latency": s["external_latency_ms"],
+            "external_errors": s["external_error_rate"],
+            "breaker": 1 if s["breaker"] else 0,
+        })
     for kind, flag in active.items():
         FAULT.labels(kind).set(1 if flag else 0)
         FAULT_VALUE.labels(kind).set(values[kind])
@@ -217,6 +265,39 @@ async def metrics_middleware(request: Request, call_next):
 BASE_ERROR_RATE = float(os.getenv("BASE_ERROR_RATE", "0.002"))  # realistic background noise
 
 
+def _call_service(url: str, timeout: float) -> tuple[int, float]:
+    """Return (status, seconds). Transport failures are reported as 502."""
+    started = time.perf_counter()
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            resp.read()
+            code = resp.status
+    except urllib.error.HTTPError as exc:
+        code = exc.code
+    except (urllib.error.URLError, TimeoutError, OSError):
+        code = 502
+    return code, time.perf_counter() - started
+
+
+def _forward(base: str, path: str, **params: float | str | bool) -> None:
+    if not base:
+        raise HTTPException(
+            status_code=503,
+            detail="dependency url is not set; start this stack with up-dependencies",
+        )
+    query = urllib.parse.urlencode(params)
+    url = f"{base}{path}?{query}" if query else f"{base}{path}"
+    request = urllib.request.Request(url, data=b"", method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=3) as resp:
+            resp.read()
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace")[:200]
+        raise HTTPException(status_code=exc.code, detail=detail or exc.reason) from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 def _fault_once(s: dict) -> None:
     if BASE_ERROR_RATE > 0 and random.random() < BASE_ERROR_RATE:
         raise HTTPException(status_code=503, detail="background flake")
@@ -249,13 +330,25 @@ def _apply_faults() -> None:
 @app.get("/api/items")
 def list_items():
     _apply_faults()
-    time.sleep(random.uniform(0.005, 0.02))  # pretend DB call
+    if DB_URL:
+        code, _elapsed = _call_service(f"{DB_URL}/query", timeout=10)
+        if code >= 500:
+            raise HTTPException(status_code=502, detail="db call failed")
+    else:
+        time.sleep(random.uniform(0.005, 0.02))  # pretend DB call
     return {"items": [{"id": i, "name": f"item-{i}"} for i in range(10)]}
 
 
 @app.get("/api/work")
 def do_work(n: int = 2000):
     _apply_faults()
+    if EXTERNAL_URL:
+        code, elapsed = _call_service(f"{EXTERNAL_URL}/work", timeout=10)
+        EXTERNAL_LAT.observe(elapsed)
+        EXTERNAL_REQS.labels(str(code)).inc()
+        if code >= 500:
+            raise HTTPException(status_code=502, detail="external call failed")
+        return {"ok": True}
     QUEUE.inc()
     try:
         h = b"seed"
@@ -350,6 +443,54 @@ def set_leak(mb: float | None = None, release: bool = False):
     return faults.snapshot()
 
 
+@app.post("/fault/db-scan")
+def set_db_scan(rows: float = 100000):
+    rows = max(0.0, rows)
+    _forward(DB_URL, "/fault/scan", rows=rows)
+    faults.db_scan_rows = rows
+    _publish_fault_gauges()
+    log.info("fault db_scan_rows=%s", faults.db_scan_rows)
+    return faults.snapshot()
+
+
+@app.post("/fault/db-lock")
+def set_db_lock(on: bool = True):
+    _forward(DB_URL, "/fault/lock", on=str(on).lower())
+    faults.db_lock = on
+    _publish_fault_gauges()
+    log.info("fault db_lock=%s", faults.db_lock)
+    return faults.snapshot()
+
+
+@app.post("/fault/external-latency")
+def set_external_latency(ms: float = 400):
+    ms = max(0.0, ms)
+    _forward(EXTERNAL_URL, "/fault/latency", ms=ms)
+    faults.external_latency_ms = ms
+    _publish_fault_gauges()
+    log.info("fault external_latency_ms=%s", faults.external_latency_ms)
+    return faults.snapshot()
+
+
+@app.post("/fault/external-errors")
+def set_external_errors(rate: float = 0.4):
+    rate = min(1.0, max(0.0, rate))
+    _forward(EXTERNAL_URL, "/fault/errors", rate=rate)
+    faults.external_error_rate = rate
+    _publish_fault_gauges()
+    log.info("fault external_error_rate=%s", faults.external_error_rate)
+    return faults.snapshot()
+
+
+@app.post("/fault/breaker")
+def set_breaker(on: bool = True):
+    """Record the flag. Lesson 2 is what makes an open breaker fail fast."""
+    faults.breaker = on
+    _publish_fault_gauges()
+    log.info("fault breaker=%s", faults.breaker)
+    return faults.snapshot()
+
+
 @app.post("/fault/reset")
 def reset():
     faults.latency_ms = 0
@@ -358,7 +499,22 @@ def reset():
     faults.client_retries = 0
     faults.downstream_ms = 0.0
     faults.timeout_ms = 0.0
+    faults.db_scan_rows = 0
+    faults.db_lock = False
+    faults.external_latency_ms = 0
+    faults.external_error_rate = 0
+    faults.breaker = False
     faults.set_cpu(False)
+    errors: list[str] = []
+    for base, path in ((DB_URL, "/fault/reset"), (EXTERNAL_URL, "/fault/reset")):
+        if not base:
+            continue
+        try:
+            _forward(base, path)
+        except HTTPException as exc:
+            errors.append(str(exc.detail))
     _publish_fault_gauges()
     log.info("faults reset")
+    if errors:
+        raise HTTPException(status_code=502, detail="; ".join(errors))
     return faults.snapshot()

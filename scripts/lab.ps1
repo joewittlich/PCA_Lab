@@ -25,6 +25,20 @@ function Invoke-Compose {
     if ($LASTEXITCODE -ne 0) { throw "docker compose $args failed (exit $LASTEXITCODE)" }
 }
 
+function Get-ComposeFileArgs {
+    # load/load-stop must use the same files as the running stack. The base file
+    # alone recreates demo-app without DB_URL and treats db and external as orphans.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "SilentlyContinue"
+    docker inspect db *> $null
+    $present = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prev
+    if ($present) {
+        return @("-f", "docker-compose.yml", "-f", "docker-compose.dependencies.yml")
+    }
+    return @()
+}
+
 function Invoke-Py {
     if (Get-Command uv -ErrorAction SilentlyContinue) {
         uv run @args
@@ -55,19 +69,28 @@ function Show-Usage {
 @"
 Usage: .\scripts\lab.ps1 <command> [args]
 
-Stack:    up | down | nuke | status | logs [service]
+Stack:    up | up-dependencies | down | down-dependencies | nuke | status | logs [service]
+          up-dependencies is module 2 (docs/modules/02-dependencies/). Bring the module 1 stack down first.
 Load:     load [dur] [rps] | load-bg [dur] [rps] | load-stop
 Faults:   fault latency <ms> | fault cpu on|off | fault errors <rate> | fault retries <n> | fault reset | fault status
           fault client_retries <n> | fault downstream <ms> | fault timeout <ms> | fault leak <mb> | fault leak_release
-          scenario [--baseline-min 5 --fault-min 2 --gap-min 2 | --profile long]
+          fault db_scan <rows> | fault db_lock on|off | fault external_latency <ms> | fault external_errors <rate> | fault breaker on|off
+          scenario [--baseline-min 5 --fault-min 2 --gap-min 2 | --profile long | --profile dependencies]
           --profile long is module 1 lesson 2 (docs/modules/01-one-service/)
-Analysis: analyze [--run latest | --minutes 40 ...] | synthetic | notebook | exporter | test | test-short
+          --profile dependencies is module 2 lesson 1 (docs/modules/02-dependencies/)
+Analysis: analyze [--run latest | --minutes 40 ...] | synthetic | notebook | exporter | test | test-short | test-dependencies
 "@
 }
 
 switch ($Command) {
     "up"     { Assert-Docker; Invoke-Compose up -d --build; & $PSCommandPath status }
+    "up-dependencies" {
+        Assert-Docker
+        Invoke-Compose -f docker-compose.yml -f docker-compose.dependencies.yml up -d --build
+        & $PSCommandPath status
+    }
     "down"   { Invoke-Compose down }
+    "down-dependencies" { Invoke-Compose -f docker-compose.yml -f docker-compose.dependencies.yml --profile load down }
     "nuke"   { Invoke-Compose --profile load down -v }
     "status" {
         Invoke-Compose ps
@@ -89,8 +112,15 @@ switch ($Command) {
         $env:LOAD_RPS      = if ($Rest.Count -ge 2) { $Rest[1] } else { "20" }
         try { Invoke-Py python -m sre_pca.runs load-start --duration $env:LOAD_DURATION --rps $env:LOAD_RPS }
         catch { Write-Host "warning: could not write the run manifest" }
-        try { Invoke-Compose --profile load run --rm k6 }
-        finally {
+        $files = @(Get-ComposeFileArgs)
+        try {
+            # --no-deps keeps a running module 2 app. Reconciling it from the base file drops DB_URL.
+            if ($files.Count -gt 0) { Invoke-Compose @files --profile load run --no-deps --rm k6 }
+            else { Invoke-Compose --profile load run --rm k6 }
+        } catch {
+            if ($LASTEXITCODE -in 105, 130) { Write-Host "load stopped" }
+            else { throw }
+        } finally {
             try { Invoke-Py python -m sre_pca.runs load-end } catch { Write-Host "warning: could not record the load end time" }
         }
     }
@@ -100,12 +130,13 @@ switch ($Command) {
         $env:LOAD_RPS      = if ($Rest.Count -ge 2) { $Rest[1] } else { "20" }
         try { Invoke-Py python -m sre_pca.runs load-start --duration $env:LOAD_DURATION --rps $env:LOAD_RPS }
         catch { Write-Host "warning: could not write the run manifest" }
-        Invoke-Compose --profile load up -d k6
+        Invoke-Compose @(Get-ComposeFileArgs) --profile load up -d k6
         Write-Host "k6 running in background: .\scripts\lab.ps1 logs k6"
     }
     "load-stop" {
-        Invoke-Compose --profile load stop k6
-        Invoke-Compose --profile load rm -f k6
+        $files = Get-ComposeFileArgs
+        Invoke-Compose @files --profile load stop k6
+        Invoke-Compose @files --profile load rm -f k6
         try { Invoke-Py python -m sre_pca.runs load-end } catch { Write-Host "warning: could not record the load end time" }
     }
     "fault"     { Invoke-Py sre-fault @Rest }
@@ -116,5 +147,6 @@ switch ($Command) {
     "exporter"  { Invoke-Py sre-pca-exporter @Rest }
     "test"       { Invoke-Py pytest -q }
     "test-short" { Invoke-Py pytest -q -m short_run }
+    "test-dependencies" { Invoke-Py pytest -q -m dependencies_smoke }
     default     { Show-Usage }
 }

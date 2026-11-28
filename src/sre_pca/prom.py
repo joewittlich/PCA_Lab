@@ -35,6 +35,28 @@ DEFAULT_QUERIES: dict[str, str] = {
     "node_mem_used_frac": "max(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
 }
 
+_DB = 'job="db"'
+DEPENDENCY_QUERIES: dict[str, str] = {
+    "db_query_p95": f"histogram_quantile(0.95, sum by (le) (rate(db_query_duration_seconds_bucket{{{_DB}}}{_RATE})))",
+    "db_lock_wait": f"histogram_quantile(0.95, sum by (le) (rate(db_lock_wait_seconds_bucket{{{_DB}}}{_RATE})))",
+    "db_pool_used_frac": (
+        f"avg_over_time(db_pool_in_use{{{_DB}}}{_RATE}) / clamp_min(max(db_pool_size{{{_DB}}}), 1)"
+    ),
+    "external_lat_p95": (
+        "histogram_quantile(0.95, sum by (le) (rate(demo_external_request_duration_seconds_bucket"
+        f"{{{_APP}}}{_RATE})))"
+    ),
+    "external_error_ratio": (
+        f'sum(rate(demo_external_requests_total{{{_APP},status=~"5.."}}{_RATE}))'
+        f" / clamp_min(sum(rate(demo_external_requests_total{{{_APP}}}{_RATE})), 1e-9)"
+    ),
+}
+
+FEATURE_SETS: dict[str, dict[str, str]] = {
+    "app": DEFAULT_QUERIES,
+    "dependencies": {**DEFAULT_QUERIES, **DEPENDENCY_QUERIES},
+}
+
 FAULT_QUERY = f"max by (type) (demo_fault_active{{{_APP}}})"
 
 
