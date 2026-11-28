@@ -27,15 +27,20 @@ pd.set_option("display.width", 140)
 %matplotlib inline"""),
     md("""## 1. Settings
 `SOURCE`: `"auto"` (Prometheus if reachable, else synthetic), `"prometheus"`, or `"synthetic"`.
-`MINUTES` controls how far back the notebook queries from the moment this cell runs. Set it so
-the query still covers the scenario. To use the recorded time window in `reports/runs/<id>.json`,
-run `sre-pca --run <id>` from the terminal."""),
+`MINUTES` is the lookback from the moment this cell runs when `RUN_ID` is empty.
+Set `RUN_ID` to `"latest"` or a manifest id to recompute that recorded window, with the same
+two-minute pad `sre-pca --run` uses. `FEATURES` is `"app"`, `"dependencies"`, or `"both"`.
+It applies only when `RUN_ID` is set. An empty `RUN_ID` stays on the original 11 descriptors."""),
     code("""import os
 SOURCE = os.getenv("SRE_PCA_SOURCE", "auto")
 PROM_URL = prom.PROM_URL        # http://localhost:9090 unless $PROM_URL is set
 MINUTES = 45
+RUN_ID = ""                     # "" = last MINUTES. "latest" or a run id reopens reports/runs/<id>.json
+FEATURES = "app"                # "app", "dependencies", or "both". Used only when RUN_ID is set
+RUNS_DIR = "reports/runs"
+PAD_MINUTES = 2.0               # same pad as sre-pca --run
 STEP = "15s"
-BASELINE_MINUTES = None         # None = everything before the first injected fault
+BASELINE_MINUTES = None         # None = manifest baseline, else the first fault, else the first fraction
 VAR_TARGET = 0.90               # keep PCs until 90% of baseline variance is explained
 DESEASON = None                 # None | "stl" | "profile"
 DROP = []                       # descriptors to leave out, e.g. ["app_rss_mb", "node_mem_used_frac"] (slow-drifting levels)
@@ -44,11 +49,22 @@ PERIOD = 20                     # samples per cycle (k6 wave 300 s / 15 s step =
 Each descriptor is one PromQL expression (see `prom.DEFAULT_QUERIES`) evaluated with `query_range`,
 so all series come back on the **same timestamps** - that's the alignment step.
 Fault flags come from the demo app's `demo_fault_active{type=...}` gauge, so we know when faults were injected."""),
-    code("""for name, q in prom.DEFAULT_QUERIES.items():
-    print(f"{name:20s} {q}")
+    code("""plans = core.notebook_query_plan(
+    RUN_ID, FEATURES, minutes=MINUTES, runs_dir=RUNS_DIR, pad_minutes=PAD_MINUTES,
+)
+loaded = {}
+for plan in plans:
+    raw_i, faults_i, used_i = core.load_metrics(
+        SOURCE, plan["minutes"], STEP, PROM_URL,
+        start=plan["start"], end=plan["end"], queries=plan["queries"],
+    )
+    loaded[plan["features"]] = {"plan": plan, "raw": raw_i, "faults": faults_i, "used": used_i}
+    run_id = (plan["manifest"] or {}).get("run_id")
+    print(f"{plan['features']:14} source={used_i} shape={tuple(raw_i.shape)} run_id={run_id}")
 
-raw, faults, used = core.load_metrics(SOURCE, MINUTES, STEP, PROM_URL)
-print(f"\\nsource used: {used}; raw shape {raw.shape}")
+primary = "app" if "app" in loaded else next(iter(loaded))
+raw, faults, used = loaded[primary]["raw"], loaded[primary]["faults"], loaded[primary]["used"]
+print(f"\\nprimary fit: {primary}; source used: {used}; raw shape {raw.shape}")
 raw.tail()"""),
     md("""## 3. Align and clean the measurements
 
@@ -59,19 +75,39 @@ run. To evaluate an online detector, use preprocessing that only depends on obse
 Record one reading with its units and describe what changed. If you removed seasonality, the plot shows
 adjusted values. Look up the original reading in `raw` at the same time. Write an initial explanation
 or a question. You can start with “I don’t know yet.” Keep this data in the notebook while you score it."""),
-    code("""df = core.preprocess(raw.drop(columns=DROP, errors="ignore"))  # drop sparse cols, fill short gaps, drop NaN rows
-faults = faults.reindex(df.index).fillna(0).astype(int)
-if DESEASON:
-    df = core.remove_seasonality(df, PERIOD, DESEASON)
-print(df.shape)
+    code("""frames = {}
+for name, item in loaded.items():
+    frame = core.preprocess(item["raw"].drop(columns=DROP, errors="ignore"))
+    flags = item["faults"].reindex(frame.index).fillna(0).astype(int)
+    if DESEASON:
+        frame = core.remove_seasonality(frame, PERIOD, DESEASON)
+    frames[name] = {"df": frame, "faults": flags, "plan": item["plan"]}
+df = frames[primary]["df"]
+faults = frames[primary]["faults"]
+print(primary, df.shape)
 plots.raw_metrics(df, faults);"""),
     md("""## 4. Pick the baseline ("known normal") window and standardize
 z = (x - mu) / sigma, using **baseline** mean/std only. sigma is floored so near-constant metrics
 (error ratio ~ 0) don't turn tiny noise into huge z-scores."""),
-    code("""base = core.choose_baseline(df, faults, BASELINE_MINUTES)
-print(f"baseline rows: {base.sum()} of {len(df)}  ({df.index[base][0]} -> {df.index[base][-1]} UTC)")
-
-model = core.fit_pca(df[base], var_target=VAR_TARGET)
+    code("""fits = {}
+for name, item in frames.items():
+    plan = item["plan"]
+    base_i = core.choose_baseline(
+        item["df"], item["faults"], BASELINE_MINUTES,
+        baseline_start=plan["baseline_start"], baseline_end=plan["baseline_end"],
+    )
+    model_i = core.fit_pca(item["df"][base_i], var_target=VAR_TARGET)
+    fits[name] = {
+        "df": item["df"], "faults": item["faults"], "base": base_i, "model": model_i,
+        "chapters": plan["chapters"], "run_end": plan["run_end"], "run_id": (plan["manifest"] or {}).get("run_id"),
+    }
+    print(
+        f"{name}: baseline_rule={base_i.attrs['baseline_rule']} "
+        f"rows={int(base_i.sum())} of {len(item['df'])} k={model_i.k}"
+    )
+base = fits[primary]["base"]
+model = fits[primary]["model"]
+print(f"primary {primary}: {df.index[base][0]} -> {df.index[base][-1]} UTC")
 pd.DataFrame({"mu": model.mu, "sigma": model.sigma}).round(4)"""),
     md("""## 5. Read the scree plot and loadings
 
@@ -82,6 +118,37 @@ If both point in the same direction, the component can describe how the two rise
 plt.show()
 print(f"kept k={model.k} PCs, cumulative explained = {model.explained[:model.k].sum():.1%}")
 model.loadings().round(2)"""),
+    md("""### Dependency loadings on a recorded run
+
+Set `RUN_ID` to the scenario's run id and `FEATURES` to `"both"`, then run the cells again.
+This prints each chapter's flagged-sample counts and the loadings of the dependency series next to
+`inflight`. Sections 6 to 8 stay on the app fit when both fits were run. An empty `RUN_ID` skips it."""),
+    code("""COMPARE = [
+    "inflight", "db_query_p95", "db_lock_wait", "db_pool_used_frac", "external_lat_p95", "external_error_ratio",
+]
+if "dependencies" not in fits:
+    print("Set RUN_ID and FEATURES = 'both' to compare the dependency series on one manifest window.")
+else:
+    tables = []
+    for name, fit in fits.items():
+        print(
+            f"\\n{name} run_id={fit['run_id']} baseline_rule={fit['base'].attrs['baseline_rule']} k={fit['model'].k}"
+        )
+        scored = core.score(fit["model"], fit["df"])
+        fit["scores"] = scored
+        for chapter in core.chapter_report(scored, fit["chapters"]):
+            counts = ", ".join(
+                f"{item['name']} {item['flagged_samples']}" for item in chapter["contributors"]
+            ) or "-"
+            flagged = chapter["flagged_frac"]
+            flagged_text = "n/a" if flagged is None else f"{flagged:.0%}"
+            print(f"  {chapter['name']}: samples={chapter['samples']} flagged={flagged_text} {counts}")
+        loadings = fit["model"].loadings()
+        keep = [column for column in COMPARE if column in loadings.index]
+        part = loadings.loc[keep].copy()
+        part.columns = [f"{name} {column}" for column in part.columns]
+        tables.append(part)
+    pd.concat(tables, axis=1).round(2)"""),
     md("## 6. PC1 vs PC2 scatter (baseline vs other normal vs injected faults)"),
     code("""plots.pc_scatter(model, df, base, faults)
 plt.show()"""),
@@ -96,9 +163,10 @@ Read the score plot before opening help. What did the score do in the window you
 Use the [method guide](../docs/modules/01-one-service/en-US/pca-method.md#find-the-explanation-you-need)
 if you want help with the score or the raw measurements."""),
     code("""scores = core.score(model, df)
+fits[primary]["scores"] = scores
 plots.recon_timeline(scores, model.threshold, faults)
 plt.show()
-core.evaluate(scores, faults, base)"""),
+core.evaluate(scores, faults, base, run_end=fits[primary]["run_end"])"""),
     code("""# Which descriptor drove each flagged sample?
 scores.loc[scores.anomaly, "top_contributor"].value_counts()"""),
     md("""## 8. Return to your observation and try the inverse transform

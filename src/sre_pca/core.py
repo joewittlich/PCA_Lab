@@ -11,7 +11,8 @@ Notation (matches the chat):  x ~= mu + sigma * (z @ W.T)
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -23,6 +24,62 @@ _BASELINE_MARGIN = pd.Timedelta(minutes=2)
 
 
 # --------------------------------------------------------------------------- loading
+def notebook_query_plan(
+    run_id: str,
+    features: str = "app",
+    *,
+    minutes: float = 45,
+    runs_dir: str | Path = "reports/runs",
+    pad_minutes: float = 2.0,
+) -> list[dict]:
+    """Describe each fit the starter notebook should run.
+
+    An empty ``run_id`` is one lookback over the original 11 descriptors, which is what the
+    synthetic walkthrough and module 1 use. ``features`` applies only to a manifest:
+    ``app``, ``dependencies``, or ``both``.
+    """
+    if not str(run_id).strip():
+        return [{
+            "features": "app",
+            "queries": None,
+            "manifest": None,
+            "start": None,
+            "end": None,
+            "baseline_start": None,
+            "baseline_end": None,
+            "run_end": None,
+            "chapters": [],
+            "minutes": minutes,
+        }]
+    if features == "both":
+        names = ["app", "dependencies"]
+    elif features in prom.FEATURE_SETS:
+        names = [features]
+    else:
+        raise ValueError(f"FEATURES must be 'app', 'dependencies', or 'both', not {features!r}")
+    from . import runs
+
+    manifest = runs.resolve_run(run_id, Path(runs_dir))
+    start, end = runs.query_window(manifest, pad=timedelta(minutes=pad_minutes))
+    bounds = runs.baseline_bounds(manifest)
+    baseline_start, baseline_end = bounds if bounds else (None, None)
+    scenario = manifest.get("scenario") or {}
+    run_end = runs.parse_time(scenario["end"]) if scenario.get("end") else None
+    chapters = manifest.get("chapters") or []
+    return [{
+        "features": name,
+        "queries": prom.FEATURE_SETS[name],
+        "manifest": manifest,
+        "start": start,
+        "end": end,
+        "baseline_start": baseline_start,
+        "baseline_end": baseline_end,
+        "run_end": run_end,
+        "chapters": chapters,
+        "minutes": minutes,
+    } for name in names]
+
+
 def load_metrics(
     source: str = "auto",
     minutes: float = 60,
@@ -30,16 +87,20 @@ def load_metrics(
     prom_url: str | None = None,
     start: datetime | None = None,
     end: datetime | None = None,
+    queries: dict[str, str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, str]:
     """Return (metrics, fault_flags, source_used). source: 'auto' | 'prometheus' | 'synthetic'.
 
     ``start`` and ``end`` bound the Prometheus query. With ``start`` omitted, the query is the
-    ``minutes`` before ``end`` (default: now). Synthetic data ignores both.
+    ``minutes`` before ``end`` (default: now). Synthetic data ignores both. ``queries`` selects
+    the Prometheus descriptors. The default is the original 11.
     """
     url = prom_url or prom.PROM_URL
     if source in ("auto", "prometheus"):
         if prom.is_up(url):
-            df, faults = prom.fetch_metrics(minutes=minutes, step=step, url=url, start=start, end=end)
+            df, faults = prom.fetch_metrics(
+                minutes=minutes, step=step, url=url, start=start, end=end, queries=queries,
+            )
             if df.dropna(how="all").shape[0] >= 20:
                 return df, faults, "prometheus"
             if source == "prometheus":

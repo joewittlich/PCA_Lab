@@ -21,6 +21,16 @@ compose() {
   fi
 }
 
+# load/load-stop must use the same files as the running stack. The base file
+# alone recreates demo-app without DB_URL and treats db and external as orphans.
+compose_stack() {
+  if docker inspect db >/dev/null 2>&1; then
+    compose -f docker-compose.yml -f docker-compose.dependencies.yml "$@"
+  else
+    compose "$@"
+  fi
+}
+
 py() {
   if command -v uv >/dev/null 2>&1; then
     uv run "$@"
@@ -46,7 +56,9 @@ Usage: ./scripts/lab.sh <command> [args]
 
 Stack
   up                 build + start the stack (app, collector, prometheus, node-exporter, grafana)
+  up-dependencies    module 2 stack: adds db and external (bring module 1 down first)
   down               stop the stack (keeps Prometheus/Grafana data)
+  down-dependencies  stop the module 2 stack, including db and external
   nuke               stop and DELETE volumes (fresh Prometheus/Grafana)
   status             containers + Prometheus scrape target health
   logs [service]     follow logs
@@ -55,7 +67,8 @@ Load & faults
   load-bg [dur] [rps] same, detached (stop with: lab.sh load-stop)
   load-stop          stop background k6
   fault <kind> [v]   latency <ms> | cpu on|off | errors <rate> | retries <n> | client_retries <n> | downstream <ms> | timeout <ms> | leak <mb> | leak_release | reset | status
-  scenario [args]    scripted faults. Default ~28 min. --profile long is module 1 lesson 2 (docs/modules/01-one-service/)
+                     db_scan <rows> | db_lock on|off | external_latency <ms> | external_errors <rate> | breaker on|off
+  scenario [args]    scripted faults. Default ~28 min. --profile long is module 1 lesson 2 (docs/modules/01-one-service/). --profile dependencies is module 2 lesson 1 (docs/modules/02-dependencies/)
 Analysis
   analyze [args]     run the full PCA analysis (CLI), plots in reports/   e.g. analyze --run latest
   synthetic          same, on synthetic data (no Docker needed)
@@ -63,6 +76,7 @@ Analysis
   exporter           publish live anomaly score on :9105 (see README Next steps)
   test               run the offline Python tests (no Docker needed)
   test-short         live 5-minute session; writes reports/short-run/ (stack must be up)
+  test-dependencies  live module 2 wiring check, under a minute (up-dependencies must be up; not during a lesson)
 USAGE
 }
 
@@ -71,7 +85,16 @@ shift || true
 
 case "$cmd" in
   up)        need_docker; compose up -d --build; echo; "$0" status ;;
+  up-dependencies)
+    need_docker
+    compose -f docker-compose.yml -f docker-compose.dependencies.yml up -d --build
+    echo
+    "$0" status
+    ;;
   down)      compose down ;;
+  down-dependencies)
+    compose -f docker-compose.yml -f docker-compose.dependencies.yml --profile load down
+    ;;
   nuke)      compose --profile load down -v ;;
   status)
     compose ps
@@ -96,10 +119,18 @@ for t in json.load(sys.stdin)["data"]["activeTargets"]:
     py python -m sre_pca.runs load-start --duration "$LOAD_DURATION" --rps "$LOAD_RPS" \
       || echo "warning: could not write the run manifest" >&2
     set +e
-    compose --profile load run --rm k6
+    if docker inspect db >/dev/null 2>&1; then
+      compose_stack --profile load run --no-deps --rm k6
+    else
+      compose_stack --profile load run --rm k6
+    fi
     status=$?
     set -e
     py python -m sre_pca.runs load-end || true
+    if [ "$status" -eq 105 ] || [ "$status" -eq 130 ]; then
+      echo "load stopped"
+      exit 0
+    fi
     exit "$status"
     ;;
   load-bg)
@@ -107,12 +138,12 @@ for t in json.load(sys.stdin)["data"]["activeTargets"]:
     LOAD_DURATION="${1:-10m}" LOAD_RPS="${2:-20}"
     py python -m sre_pca.runs load-start --duration "$LOAD_DURATION" --rps "$LOAD_RPS" \
       || echo "warning: could not write the run manifest" >&2
-    compose --profile load up -d k6
+    compose_stack --profile load up -d k6
     echo "k6 running in background: lab.sh logs k6"
     ;;
   load-stop)
-    compose --profile load stop k6
-    compose --profile load rm -f k6
+    compose_stack --profile load stop k6
+    compose_stack --profile load rm -f k6
     py python -m sre_pca.runs load-end || true
     ;;
   fault)     py sre-fault "$@" ;;
@@ -123,6 +154,7 @@ for t in json.load(sys.stdin)["data"]["activeTargets"]:
   exporter)  py sre-pca-exporter "$@" ;;
   test)       py pytest -q ;;
   test-short) py pytest -q -m short_run ;;
+  test-dependencies) py pytest -q -m dependencies_smoke ;;
   help|-h|--help) usage ;;
   *)         echo "unknown command: $cmd" >&2; usage; exit 1 ;;
 esac

@@ -8,10 +8,12 @@ The scenario writes reports/runs/<run_id>.json. Analyze that window later with:
 
   uv run sre-scenario
   uv run sre-scenario --baseline-min 5 --fault-min 2 --gap-min 2   # quicker (~17 min)
-  uv run sre-scenario --profile long                               # second session, 3 hours
+  uv run sre-scenario --profile long                               # module 1 lesson 2, 3 hours
+  uv run sre-scenario --profile dependencies                       # module 2 lesson 1, 36 minutes
 
 The long profile repeats the three single faults, then adds retries, a downstream timeout,
 and a memory leak that stays after the allocator stops. See docs/modules/01-one-service/lesson-2-combined.md.
+The dependencies profile is module 2 lesson 1. See docs/modules/02-dependencies/lesson-1-where-it-sits.md.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from .fault import set_fault
 STEPS = [("latency", "300"), ("cpu", "on"), ("errors", "0.2")]
 RAMP_STEP_S = 30.0
 LONG_LOAD = "3h30m"
+DEPENDENCY_LOAD = "50m"
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,19 @@ def long_chapters() -> list[Chapter]:
         Chapter("leak", 15, "fault", faults=(("leak", "64"),), stop_leak=True),
         Chapter("leak-held", 10, "level_shift"),
         Chapter("healthy-after-leak", 20, "level_shift"),
+    ]
+
+
+def dependency_chapters() -> list[Chapter]:
+    """36 minutes: a database scan, a database lock, and a black-box external fault."""
+    return [
+        Chapter("baseline", 10, "baseline"),
+        Chapter("db-scan", 5, "fault", faults=(("db_scan", "100000"),)),
+        Chapter("recovery-scan", 3, "recovery"),
+        Chapter("db-lock", 5, "fault", faults=(("db_lock", "on"),)),
+        Chapter("recovery-lock", 3, "recovery"),
+        Chapter("external", 5, "fault", faults=(("external_latency", "400"), ("external_errors", "0.4"))),
+        Chapter("recovery-external", 5, "recovery"),
     ]
 
 
@@ -149,6 +165,8 @@ def run_scenario(
     """Drive the fault timeline and record it on a run manifest. ``sleep`` receives minutes."""
     if profile == "long":
         return _run_long(runs_dir=runs_dir, sleep=sleep, now=now, set_fault=set_fault)
+    if profile == "dependencies":
+        return _run_dependencies(runs_dir=runs_dir, sleep=sleep, now=now, set_fault=set_fault)
     if profile != "default":
         raise ValueError(f"unknown scenario profile {profile!r}")
     return _run_default(
@@ -266,6 +284,42 @@ def _run_long(
     return manifest
 
 
+def _run_dependencies(
+    *,
+    runs_dir: Path,
+    sleep: Callable[[float, str], None],
+    now: Callable[[], datetime],
+    set_fault: Callable[..., dict],
+) -> dict:
+    chapters = dependency_chapters()
+    manifest = runs.begin_scenario(runs_dir, now())
+
+    def log(event: str) -> None:
+        stamp = now()
+        print(f"[{runs.iso(stamp)}] {event}")
+        runs.record_event(manifest, event, runs_dir, now=stamp)
+
+    _remember_plan(manifest, chapters, runs_dir)
+    total = sum(chapter.minutes for chapter in chapters)
+    print(f"Module 2 lesson 1 will take ~{total:.0f} min. Start it with load already running, for example load {DEPENDENCY_LOAD} 20.")
+    print("Ctrl+C resets faults.")
+    print(f"Recording {runs_dir / (manifest['run_id'] + '.json')}")
+    offset = 0.0
+    for chapter in chapters:
+        print(f"  {offset:6.0f} min  {chapter.name} ({chapter.minutes:.0f} min, {chapter.role})")
+        offset += chapter.minutes
+    try:
+        for chapter in chapters:
+            _play_chapter(chapter, manifest, runs_dir, sleep, now, set_fault, log)
+        log("scenario done")
+    except KeyboardInterrupt:
+        _end_chapter(manifest, runs_dir, now())
+        _release(set_fault)
+        log("interrupted - faults reset")
+        raise
+    return manifest
+
+
 def _play_chapter(
     chapter: Chapter,
     manifest: dict,
@@ -311,15 +365,15 @@ def _play_chapter(
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sre-scenario", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--profile", choices=["default", "long"], default="default")
+    p.add_argument("--profile", choices=["default", "long", "dependencies"], default="default")
     p.add_argument("--baseline-min", type=float, default=10)
     p.add_argument("--fault-min", type=float, default=3)
     p.add_argument("--gap-min", type=float, default=3)
     p.add_argument("--runs-dir", default=str(runs.RUNS_DIR))
     a = p.parse_args(argv)
-    if a.profile == "long" and (a.baseline_min != 10 or a.fault_min != 3 or a.gap_min != 3):
+    if a.profile != "default" and (a.baseline_min != 10 or a.fault_min != 3 or a.gap_min != 3):
         print(
-            "[sre-scenario] --profile long uses its own timeline. "
+            f"[sre-scenario] --profile {a.profile} uses its own timeline. "
             "--baseline-min, --fault-min, and --gap-min apply to the default profile."
         )
     runs_dir = Path(a.runs_dir)
@@ -341,6 +395,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Now analyze it:  uv run sre-pca --run {manifest['run_id']} --reports-dir reports/long-run")
         print("Compare a second pass with the traffic wave removed:")
         print(f"  uv run sre-pca --run {manifest['run_id']} --deseason stl --period 20 --reports-dir reports/long-run-deseason")
+    elif a.profile == "dependencies":
+        run_id = manifest["run_id"]
+        print(f"Now analyze it:  uv run sre-pca --run {run_id} --features app --reports-dir reports/module2-short-app")
+        print(f"  uv run sre-pca --run {run_id} --features dependencies --reports-dir reports/module2-short")
     else:
         print(f"Now analyze it:  uv run sre-pca --run {manifest['run_id']}")
     return 0

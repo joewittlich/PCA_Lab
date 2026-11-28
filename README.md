@@ -121,10 +121,24 @@ Two lessons, one stack. The module page is [docs/modules/01-one-service/README.m
 | Same window, wave removed | `./scripts/lab.sh analyze --source prometheus --run latest --deseason stl --period 20 --reports-dir reports/long-run-deseason` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --deseason stl --period 20 --reports-dir reports/long-run-deseason` |
 | Stop the load | `./scripts/lab.sh load-stop` | `.\scripts\lab.ps1 load-stop` |
 
+## Module 2: dependencies
+
+Lesson 1 adds a database and a black box. The page is [docs/modules/02-dependencies/README.md](docs/modules/02-dependencies/README.md). Bring the module 1 stack down before the first command. Lesson 2, the wave and the breaker, comes after this lesson has been run.
+
+| Lesson 1 | macOS / Linux | Windows PowerShell |
+|---|---|---|
+| Start the dependency stack | `./scripts/lab.sh up-dependencies` | `.\scripts\lab.ps1 up-dependencies` |
+| Load (terminal 1) | `./scripts/lab.sh load 50m 20` | `.\scripts\lab.ps1 load 50m 20` |
+| Scenario (terminal 2) | `./scripts/lab.sh scenario --profile dependencies` | `.\scripts\lab.ps1 scenario --profile dependencies` |
+| App series only | `./scripts/lab.sh analyze --source prometheus --run latest --features app --reports-dir reports/module2-short-app` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features app --reports-dir reports/module2-short-app` |
+| App plus dependency series | `./scripts/lab.sh analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-short` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-short` |
+| Stop this stack | `./scripts/lab.sh down-dependencies` | `.\scripts\lab.ps1 down-dependencies` |
+
 The first `up` downloads about 1.5 GB of images and builds the app, so it takes a few minutes. `status` should then show
 every Prometheus target as `up`. `load` records `reports/runs/<run_id>.json`, and the scenario completes that file.
 `./scripts/lab.sh test-short` (PowerShell: `.\scripts\lab.ps1 test-short`) runs a live five-minute check of the same path
 and writes `reports/short-run/`. The stack must already be up. Ordinary `test` stays offline and skips it.
+`test-dependencies` checks the module 2 wiring in under a minute. The dependency stack must already be up, and a lesson must not be running.
 
 ### URLs and ports
 
@@ -200,6 +214,7 @@ Useful flags:
 | `--deseason stl --period 20` | Remove a cycle first. The period is in samples: the k6 wave is 300 s / 15 s = 20, and a real day at 15 s is 5760. |
 | `--pc-point 3,-2` | PC point to back-calculate into descriptor values |
 | `--drop a,b` | Leave descriptors out, e.g. slow-drifting levels like `app_rss_mb,node_mem_used_frac` |
+| `--features app\|dependencies` | `app` is the original 11 descriptors. `dependencies` adds the module 2 database and client-side external series. The default is `app`. |
 
 **4. Notebook.**
 ```bash
@@ -209,12 +224,13 @@ The notebook walks through each step with the math: it pulls data from the Prome
 baseline, then shows the scree plot, the PC1/PC2 scatter, reconstruction error over time with fault shading, and the **inverse
 transform** (x = μ + σ ⊙ zWᵀ), including a check that the back-calculated point projects back to where you chose.
 If Prometheus isn't running, it uses synthetic data, so you can explore it before Docker works.
+Set `RUN_ID` to a manifest id and `FEATURES` to `"both"` to recompute a module 2 lesson window on the original 11 descriptors and the dependency series. An empty `RUN_ID` stays on the original 11.
 `notebooks/make_notebook.py` regenerates the notebook from code.
 To check notebook execution from a terminal, run `uv run pytest -q tests/test_notebook.py`.
 On Windows, this test uses a dedicated event loop to read messages from the Jupyter kernel.
 
 **No Docker yet?** Run `./scripts/lab.sh synthetic` (or `uv run sre-pca --source synthetic`) and `./scripts/lab.sh test`.
-The synthetic command analyzes generated data. The default tests are offline and also cover the exporter, detector comparison, and lesson translation tool. `test-short` is the live five-minute session and needs the stack.
+The synthetic command analyzes generated data. The default tests are offline and also cover the exporter, detector comparison, and lesson translation tool. `test-short` is the live five-minute session and needs the stack. `test-dependencies` is the live module 2 wiring check and needs the dependency stack.
 
 ### Optional experiment: ordinary CPU at unusually low traffic
 
@@ -329,6 +345,9 @@ config/otel/             OpenTelemetry Collector config
 config/prometheus/       scrape config
 config/grafana/          provisioned datasource + dashboard
 docs/modules/01-one-service/  module 1: lesson 1 single faults, lesson 2 combined faults
+docs/modules/02-dependencies/ module 2 lesson 1: database and black-box faults
+services/db/             module 2 database mock, started only by up-dependencies
+services/external/       module 2 black box, started only by up-dependencies
 docs/first-on-call/      offline reading of the same method, facilitator guide, and recorded evidence
 load/load.js             k6 load profile
 notebooks/               starter notebook (+ generator script)
@@ -340,7 +359,8 @@ scripts/                 bootstrap.ps1 / bootstrap.sh, lab.ps1 / lab.sh
 tests/                   pytest. The default run is offline: PCA math, notebook execution,
                          exporter freshness, benchmark, lesson localization, prediction exercises.
                          `test-short` is a live 5-minute session that writes `reports/short-run/`
-                         (stack must already be up)
+                         (stack must already be up). `test-dependencies` checks module 2 wiring
+                         in under a minute (dependency stack must already be up)
 reports/                 analysis outputs, gitignored except .gitkeep: plots, scores.csv, summary.json
 reports/runs/            one JSON manifest per load/scenario (`latest` names the newest)
 reports/short-run/       record from `test-short` (record.json, summary, scores, plots)

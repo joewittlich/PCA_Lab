@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from . import core, plots, runs  # noqa: E402
+from . import core, plots, prom, runs  # noqa: E402
 
 
 def _window(args, manifest: dict | None) -> tuple[pd.Timestamp, pd.Timestamp, tuple | None]:
@@ -63,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--period", type=int, default=20, help="season length in samples (k6 wave 300s / 15s = 20)")
     p.add_argument("--pc-point", default="3,0", help="PC point to back-calculate, e.g. '3,-2'")
     p.add_argument("--drop", default="", help="comma-separated descriptors to leave out, e.g. 'app_rss_mb,node_mem_used_frac'")
+    p.add_argument("--features", choices=tuple(prom.FEATURE_SETS), default="app",
+                   help="app is the original 11 descriptors; dependencies adds the module 2 series")
     p.add_argument("--reports-dir", default="reports")
     a = p.parse_args(argv)
 
@@ -75,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     raw, faults, used = core.load_metrics(
         a.source, a.minutes, a.step, a.prom_url,
         start=query_start.to_pydatetime(), end=query_end.to_pydatetime(),
+        queries=prom.FEATURE_SETS[a.features],
     )
     if manifest is not None and used != "prometheus":
         print("[sre_pca] --run selects a Prometheus window; this analysis used synthetic data, so the manifest baseline was not applied")
@@ -158,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         "baseline_end": trained_end,
         "baseline_rule": rule,
         "fault_intervals": core.fault_intervals(faults),
+        "features": a.features,
     }
     if chapters:
         summary["chapters"] = chapters

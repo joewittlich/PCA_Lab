@@ -10,6 +10,11 @@
   uv run sre-fault timeout 1000    # ms budget; longer downstream becomes HTTP 504
   uv run sre-fault leak 64         # hold 64 MB (0 stops growing, memory stays)
   uv run sre-fault leak_release    # free the held memory
+  uv run sre-fault db_scan 100000  # module 2 database full scan (0 = off)
+  uv run sre-fault db_lock on
+  uv run sre-fault external_latency 400
+  uv run sre-fault external_errors 0.4
+  uv run sre-fault breaker on      # recorded now; lesson 2 makes it fail fast
   uv run sre-fault reset           # clears every fault except held leak memory
 """
 
@@ -18,6 +23,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -27,38 +33,64 @@ APP_URL = os.getenv("APP_URL", "http://localhost:8000")
 def call(path: str, method: str = "POST", **params) -> dict:
     q = ("?" + urllib.parse.urlencode(params)) if params else ""
     req = urllib.request.Request(f"{APP_URL}{path}{q}", method=method)
-    with urllib.request.urlopen(req, timeout=5) as r:
-        return json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace").strip()
+        raise SystemExit(f"{method} {APP_URL}{path} failed: HTTP {exc.code} {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise SystemExit(f"{method} {APP_URL}{path} failed: {exc}") from exc
+
+
+def _on(value: str | None) -> str:
+    return str((value or "on").lower() in {"on", "1", "true", "yes"}).lower()
+
+
+def describe_fault(kind: str, value: str | None = None) -> tuple[str, str, dict]:
+    """Return (method, path, params) for one fault kind. Unknown kinds raise SystemExit."""
+    if kind == "status":
+        return "GET", "/fault", {}
+    if kind == "reset":
+        return "POST", "/fault/reset", {}
+    if kind == "latency":
+        return "POST", "/fault/latency", {"ms": float(value if value is not None else 300)}
+    if kind == "cpu":
+        return "POST", "/fault/cpu", {"on": _on(value)}
+    if kind == "errors":
+        return "POST", "/fault/errors", {"rate": float(value if value is not None else 0.2)}
+    if kind == "retries":
+        return "POST", "/fault/retries", {"count": int(float(value if value is not None else 2))}
+    if kind == "client_retries":
+        return "POST", "/fault/client-retries", {"count": int(float(value if value is not None else 1))}
+    if kind == "downstream":
+        return "POST", "/fault/downstream", {"ms": float(value if value is not None else 2000)}
+    if kind == "timeout":
+        return "POST", "/fault/timeout", {"ms": float(value if value is not None else 1000)}
+    if kind == "leak":
+        return "POST", "/fault/leak", {"mb": float(value if value is not None else 64)}
+    if kind == "leak_release":
+        return "POST", "/fault/leak", {"release": "true"}
+    if kind == "db_scan":
+        return "POST", "/fault/db-scan", {"rows": float(value if value is not None else 100000)}
+    if kind == "db_lock":
+        return "POST", "/fault/db-lock", {"on": _on(value)}
+    if kind == "external_latency":
+        return "POST", "/fault/external-latency", {"ms": float(value if value is not None else 400)}
+    if kind == "external_errors":
+        return "POST", "/fault/external-errors", {"rate": float(value if value is not None else 0.4)}
+    if kind == "breaker":
+        return "POST", "/fault/breaker", {"on": _on(value)}
+    raise SystemExit(
+        f"unknown fault {kind!r}; use status|reset|latency|cpu|errors|retries|"
+        "client_retries|downstream|timeout|leak|leak_release|"
+        "db_scan|db_lock|external_latency|external_errors|breaker"
+    )
 
 
 def set_fault(kind: str, value: str | None = None) -> dict:
-    if kind == "status":
-        return call("/fault", "GET")
-    if kind == "reset":
-        return call("/fault/reset")
-    if kind == "latency":
-        return call("/fault/latency", ms=float(value if value is not None else 300))
-    if kind == "cpu":
-        on = (value or "on").lower() in {"on", "1", "true", "yes"}
-        return call("/fault/cpu", on=str(on).lower())
-    if kind == "errors":
-        return call("/fault/errors", rate=float(value if value is not None else 0.2))
-    if kind == "retries":
-        return call("/fault/retries", count=int(float(value if value is not None else 2)))
-    if kind == "client_retries":
-        return call("/fault/client-retries", count=int(float(value if value is not None else 1)))
-    if kind == "downstream":
-        return call("/fault/downstream", ms=float(value if value is not None else 2000))
-    if kind == "timeout":
-        return call("/fault/timeout", ms=float(value if value is not None else 1000))
-    if kind == "leak":
-        return call("/fault/leak", mb=float(value if value is not None else 64))
-    if kind == "leak_release":
-        return call("/fault/leak", release="true")
-    raise SystemExit(
-        f"unknown fault {kind!r}; use status|reset|latency|cpu|errors|retries|"
-        "client_retries|downstream|timeout|leak|leak_release"
-    )
+    method, path, params = describe_fault(kind, value)
+    return call(path, method, **params)
 
 
 def main(argv: list[str] | None = None) -> int:
