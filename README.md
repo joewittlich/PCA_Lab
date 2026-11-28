@@ -93,11 +93,11 @@ pip install -r requirements.txt    # also installs this repo (src/sre_pca) in ed
 
 ---
 
-## 2. Quickstart
+## 2. Module 1: one service
 
-A single timed session, from `up` through the written report, is in [docs/quickstart.md](docs/quickstart.md).
+Two lessons, one stack. The module page is [docs/modules/01-one-service/README.md](docs/modules/01-one-service/README.md). Lesson 1 is the 40-minute session. Lesson 2 is the three-hour session. The steps below are the commands. The lesson pages have the timeline and what to read in the report.
 
-| Step | macOS / Linux | Windows PowerShell |
+| Lesson 1 | macOS / Linux | Windows PowerShell |
 |---|---|---|
 | Start stack | `./scripts/lab.sh up` (or `make up`) | `.\scripts\lab.ps1 up` |
 | Check health | `./scripts/lab.sh status` | `.\scripts\lab.ps1 status` |
@@ -106,6 +106,14 @@ A single timed session, from `up` through the written report, is in [docs/quicks
 | Analyze | `./scripts/lab.sh analyze --run latest` | `.\scripts\lab.ps1 analyze --run latest` |
 | Notebook | `./scripts/lab.sh notebook` | `.\scripts\lab.ps1 notebook` |
 | Stop | `./scripts/lab.sh down` | `.\scripts\lab.ps1 down` |
+
+| Lesson 2 | macOS / Linux | Windows PowerShell |
+|---|---|---|
+| Load, then leave it | `./scripts/lab.sh load-bg 3h30m 20` | `.\scripts\lab.ps1 load-bg 3h30m 20` |
+| Scenario | `./scripts/lab.sh scenario --profile long` | `.\scripts\lab.ps1 scenario --profile long` |
+| Analyze | `./scripts/lab.sh analyze --source prometheus --run latest --reports-dir reports/long-run` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --reports-dir reports/long-run` |
+| Same window, wave removed | `./scripts/lab.sh analyze --source prometheus --run latest --deseason stl --period 20 --reports-dir reports/long-run-deseason` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --deseason stl --period 20 --reports-dir reports/long-run-deseason` |
+| Stop the load | `./scripts/lab.sh load-stop` | `.\scripts\lab.ps1 load-stop` |
 
 The first `up` downloads about 1.5 GB of images and builds the app, so it takes a few minutes. `status` should then show
 every Prometheus target as `up`. `load` records `reports/runs/<run_id>.json`, and the scenario completes that file.
@@ -142,7 +150,7 @@ see if the reconstruction error catches them.
 ./scripts/lab.sh scenario               # 10 min baseline, then latency / CPU / errors for 3 min each, 3 min gaps (~28 min)
 ./scripts/lab.sh scenario --baseline-min 5 --fault-min 2 --gap-min 2   # quicker (~17 min)
 ```
-A second session, after this one, is the three-hour profile in [docs/long-run.md](docs/long-run.md): the same three faults, then retries, a downstream timeout, and a leak that outlives its gauge. Start it with `./scripts/lab.sh scenario --profile long` while `load-bg 3h30m 20` is running.
+Lesson 2 of [module 1](docs/modules/01-one-service/README.md) is the three-hour profile: the same three faults, then retries, a downstream timeout, and a leak that outlives its gauge. Start it with `./scripts/lab.sh scenario --profile long` while `load-bg 3h30m 20` is running.
 
 Or toggle faults by hand:
 ```bash
@@ -314,9 +322,8 @@ app/                     demo FastAPI service (Dockerfile, fault endpoints, metr
 config/otel/             OpenTelemetry Collector config
 config/prometheus/       scrape config
 config/grafana/          provisioned datasource + dashboard
-docs/quickstart.md       first session, from startup through the report
-docs/long-run.md         second session: the three-hour scenario
-docs/first-on-call/      offline lesson, facilitator guide, translation resources, and recorded evidence
+docs/modules/01-one-service/  module 1: lesson 1 single faults, lesson 2 combined faults
+docs/first-on-call/      offline reading of the same method, facilitator guide, and recorded evidence
 load/load.js             k6 load profile
 notebooks/               starter notebook (+ generator script)
 src/sre_pca/             core.py (PCA logic), prom.py (Prometheus API), synthetic.py, plots.py,

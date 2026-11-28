@@ -60,6 +60,7 @@ Load:     load [dur] [rps] | load-bg [dur] [rps] | load-stop
 Faults:   fault latency <ms> | fault cpu on|off | fault errors <rate> | fault retries <n> | fault reset | fault status
           fault client_retries <n> | fault downstream <ms> | fault timeout <ms> | fault leak <mb> | fault leak_release
           scenario [--baseline-min 5 --fault-min 2 --gap-min 2 | --profile long]
+          --profile long is module 1 lesson 2 (docs/modules/01-one-service/)
 Analysis: analyze [--run latest | --minutes 40 ...] | synthetic | notebook | exporter | test | test-short
 "@
 }

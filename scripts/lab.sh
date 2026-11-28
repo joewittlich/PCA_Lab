@@ -55,7 +55,7 @@ Load & faults
   load-bg [dur] [rps] same, detached (stop with: lab.sh load-stop)
   load-stop          stop background k6
   fault <kind> [v]   latency <ms> | cpu on|off | errors <rate> | retries <n> | client_retries <n> | downstream <ms> | timeout <ms> | leak <mb> | leak_release | reset | status
-  scenario [args]    scripted faults. Default ~28 min. --profile long is the 3-hour session (docs/long-run.md)
+  scenario [args]    scripted faults. Default ~28 min. --profile long is module 1 lesson 2 (docs/modules/01-one-service/)
 Analysis
   analyze [args]     run the full PCA analysis (CLI), plots in reports/   e.g. analyze --run latest
   synthetic          same, on synthetic data (no Docker needed)
