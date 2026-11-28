@@ -1,6 +1,6 @@
 # Module 1, lesson 2: combined faults
 
-Run this after [lesson 1](lesson-1-single-faults.md). That session shows one fault at a time. This one starts the same way, then keeps the load running through combined failures: retries that turn errors into latency, a downstream call that passes its time budget, and a memory leak that stays after the allocator stops. The module page is [Module 1](README.md).
+Run this after [lesson 1](lesson-1-single-faults.md). This session adds retries, a downstream timeout, and a memory leak. You will use Grafana and the report to see what each change adds to the investigation. The module page is [Module 1](README.md).
 
 The scenario is three hours. The load command below is three and a half hours, so traffic is still flowing when the scenario finishes. You can leave. Prometheus keeps the series for 15 days, and `analyze --run latest` reopens the recorded window.
 
@@ -51,44 +51,73 @@ The manifest at `reports/runs/<run_id>.json` stores the plan at the start and fi
 | 0:50 | 10 min | recovery | Faults off. |
 | 1:00 | 5 min | errors | About 20% of requests return HTTP 500. No retries yet. |
 | 1:05 | 10 min | recovery | Faults off. |
-| 1:15 | 30 min | retry-ramp | The app retries a failed attempt twice. k6 retries a failed request once. The error rate rises from 5% to 85%. |
-| 1:45 | 30 min | downstream-timeout | A downstream call would take 2 s. The app returns HTTP 504 at 1 s. k6 waits 1.5 s, so it usually records that 504. |
+| 1:15 | 30 min | retry-ramp | Failed attempts can be retried. |
+| 1:45 | 30 min | downstream-timeout | A downstream call exceeds the app's time limit. |
 | 2:15 | 15 min | leak | The app holds 64 MB more. |
-| 2:30 | 10 min | leak-held | Allocation stops. The memory stays. The leak gauge is off. |
-| 2:40 | 20 min | healthy-after-leak | No labeled fault. Memory is still high. |
-| 3:00 | | done | The scenario end is recorded, then the held memory is released. |
+| 2:30 | 10 min | leak-held | Allocation stops and the leak gauge turns off. |
+| 2:40 | 20 min | healthy-after-leak | No labeled fault. |
+| 3:00 | | done | The scenario end is recorded. |
 
 The opening three faults are the same knobs as the first session, held a little longer so each one is readable on a three-hour plot. The recovery gaps are 10 minutes so `rate()[1m]` from one chapter has faded before the next chapter is scored.
 
-## 4. What each new chapter is for
+## 4. First pass: observe and ask
+
+Choose one question and a UTC window in Grafana. RSS is resident memory, or memory the process currently occupies. In-flight requests are requests the app is still handling.
+
+| Chapter | Question to investigate |
+|---|---|
+| Retries | Can requests take longer while they still succeed? |
+| Downstream timeout | Can the app finish requests at about the same rate while more of those responses are errors? |
+| Memory leak and recovery | Can memory use stay high after the fault label clears? |
+
+Record the run ID, window, and a raw measurement with units. Describe what changed and write an initial explanation or question. “I don’t know yet” is a valid answer. When the scenario ends, replace `RUN_ID` with the ID it printed and run the analysis below.
+
+```bash
+./scripts/lab.sh analyze --source prometheus --run RUN_ID --reports-dir reports/long-run
+```
+
+```powershell
+.\scripts\lab.ps1 analyze --source prometheus --run RUN_ID --reports-dir reports/long-run
+```
+
+Open `reports/long-run/recon_error.png`. Find the same UTC window and record what the score did.
+
+### Choose help for your question
+
+Use the [method guide](en-US/pca-method.md#find-the-explanation-you-need) when you need help interpreting the score. Open the chapter notes when you are ready to check your first idea.
+
+<details>
+<summary>Check how the faults affect the readings</summary>
 
 **Retries.** A failed attempt is tried again inside the same request, with a short pause between tries. Early in the ramp most failures are hidden by a later success, and the request simply takes longer. Later in the ramp the retries run out, so the error ratio and the latency are high together. k6's extra attempt multiplies that load for this chapter only. The request rate can rise here because each client retry is its own HTTP request.
 
 **Downstream timeout.** The server sleeps until the 1 s budget and then returns 504. It does not sleep the remaining second. In the lab's descriptors, request rate counts every completed response, including 504, so the rate stays near the offered load while `error_ratio` and latency carry the timeout. A caller that gave up would see those 504s as timeouts. k6 waits 500 ms past the server budget so the response is what gets recorded.
 
-**Leak, then a healthy tail.** Stopping the leak turns `demo_fault_active{type="leak"}` off and leaves the process resident set where it is. The last 20 minutes are unlabeled on purpose. A flag there is a level shift, not a fault the manifest called out. Re-run with `--drop app_rss_mb` when you want to see the other descriptors without that shift. The memory is released after `scenario done`, so the samples inside the last chapter still contain it.
+**Memory leak and recovery.** Stopping the leak turns `demo_fault_active{type="leak"}` off and leaves the process resident set where it is. The last 20 minutes are unlabeled on purpose. A higher memory level can contribute to a flag in that window. Check the raw RSS series and the top contributor before deciding what caused the score. The memory is released after `scenario done`.
 
-Docker Desktop's `node_mem_used_frac` and `node_cpu_busy` wander over three hours. That movement is outside the demo app. The same `--drop` list used in the first session (`app_rss_mb,node_mem_used_frac`) is the comparison when those series dominate the score.
+Docker Desktop's `node_mem_used_frac` and `node_cpu_busy` can change with activity outside the demo app. If those series dominate the score, see the [Lesson 1 comparison](lesson-1-single-faults.md#choose-help-for-your-question) for how to preserve the original report while testing a different set of measurements.
 
-## 5. Analyze twice
+</details>
 
-Pick a UTC time in Grafana when something changes or stays high. Before comparing the two reports, write down what you see and what you expect the detector to flag. Save a question about the first report.
+## 5. Second pass: revisit and explain
 
-When the scenario prints `scenario done`, run the two commands it prints. The same window is:
+Return to the same run ID, UTC window, and raw measurement. Use the original chart and score to revise your first explanation. Say which reading supports the revision, what the score adds, and what remains uncertain.
+
+### Compare analyses with and without seasonality removal
+
+For this optional comparison, replace `RUN_ID` with the ID in your notes. Use the original report in `reports/long-run` for the analysis without seasonality removal. The command below saves the analysis with seasonality removal to its own directory.
 
 ```bash
-./scripts/lab.sh analyze --source prometheus --run latest --reports-dir reports/long-run
-./scripts/lab.sh analyze --source prometheus --run latest --deseason stl --period 20 --reports-dir reports/long-run-deseason
+./scripts/lab.sh analyze --source prometheus --run RUN_ID --deseason stl --period 20 --reports-dir reports/long-run-deseason
 ```
 
 ```powershell
-.\scripts\lab.ps1 analyze --source prometheus --run latest --reports-dir reports/long-run
-.\scripts\lab.ps1 analyze --source prometheus --run latest --deseason stl --period 20 --reports-dir reports/long-run-deseason
+.\scripts\lab.ps1 analyze --source prometheus --run RUN_ID --deseason stl --period 20 --reports-dir reports/long-run-deseason
 ```
 
-The first pass trains on the manifest baseline: loaded traffic up to two minutes before the latency chapter. Thirty minutes leaves enough samples for `baseline_rule` `manifest`.
+The analysis uses the manifest baseline, which covers loaded traffic up to two minutes before the latency chapter. Thirty minutes leaves enough samples for `baseline_rule` `manifest`.
 
-The second pass estimates and removes a seasonal component from the full run before fitting. The period is 20 samples because the traffic wave is 300 s and the default step is 15 s. This is a retrospective comparison. The seasonal estimate can use observations after the time under review. Compare the chapter tables to see how the change affects quiet gaps and incidents.
+The analysis with `--deseason stl` estimates and removes a seasonal component from the full run before fitting. The period is 20 samples because the traffic wave is 300 s and the default step is 15 s. This is a retrospective comparison. The seasonal estimate can use observations after the time under review. Compare the chapter tables to see how the change affects quiet gaps and incidents.
 
 `summary.json` includes a `chapters` list when the manifest has chapters. Each entry has the flagged fraction, the seconds from the chapter start to the first flagged sample, and the top contributors in the order they first appear among flagged rows. For the timeout chapter, that order is the handoff to look for: latency, then in-flight requests, then errors. A chapter with no flagged sample has `seconds_to_first_flag` null.
 
@@ -99,8 +128,6 @@ Plots and `scores.csv` are written in the reports directory you named. Both dire
 The live exporter is a third comparison, not part of the script. During the last hour its default training window is the most recent 30 minutes, so a slow ramp can fall inside what it treats as normal. The one-shot analysis above keeps the original baseline and still flags that ramp. See [src/sre_pca/README.md](../../../src/sre_pca/README.md) for the exporter's own checks.
 
 ### Compare the evidence before changing an alert
-
-Read the relevant part of the [method guide](en-US/pca-method.md#find-the-explanation-you-need). Then return to the time you picked and revise your explanation using the score and raw readings.
 
 Read the same two chapters in both output directories. Choose one recovery gap and one fault chapter.
 For each, compare the number of samples, the flagged fraction, and the time to the first flag.
