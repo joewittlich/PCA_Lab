@@ -108,6 +108,8 @@ Tell a partner which change in the results matters for a responder and which evi
 need before testing the change on live traffic. On your own, write both sides of that exchange.
 Use the [method guide](en-US/pca-method.md#use-the-artifacts-from-this-lab) to check the assumptions in your comparison.
 
+For a model release exercise, use the two reports to propose a decision and a rollback check. [Practice a release decision](en-US/pca-mlops.md#practice-a-release-decision).
+
 ## 6. Stop
 
 ```bash

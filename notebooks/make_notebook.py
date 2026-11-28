@@ -115,6 +115,8 @@ pd.DataFrame({"baseline_mean": model.mu, "back_calculated": x_lib,
     code("""# Sanity check: project the back-calculated row forward again -> should land on z_point
 model.transform(x_lib.to_frame().T).round(6)"""),
     md("""## 9. Next steps
+- Use [Math practice for PCA](../docs/modules/01-one-service/en-US/pca-math.md) to check a two-feature score by hand.
+- See [From a PCA experiment to an on-call tool](../docs/modules/01-one-service/en-US/pca-mlops.md) to plan repeatable checks.
 - Run the scripted scenario longer, or change fault sizes (`uv run sre-fault latency 120`) to see detection limits.
 - Try `DESEASON = "stl"` with a longer run.
 - Compare with `sklearn.ensemble.IsolationForest` on the same standardized matrix.

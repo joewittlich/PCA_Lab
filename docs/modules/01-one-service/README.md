@@ -6,6 +6,9 @@ Machine setup, ports, and how a manifest selects the analysis window stay in the
 
 Read [PCA for a new SRE](en-US/pca-method.md) before the live run or alongside its reports. Use its worked example to explain what the model measures and its report guide to choose a follow-up check.
 
+- [Math practice for PCA](en-US/pca-math.md) starts with averages and a graph and walks through a score with a calculator.
+- [From a PCA experiment to an on-call tool](en-US/pca-mlops.md) connects the lessons to model testing, release, and monitoring.
+
 | Lesson | Time | Command | What you practice |
 |---|---|---|---|
 | [1. Single faults](lesson-1-single-faults.md) | about 40 minutes | `scenario` | One labeled fault at a time, then a report on that recorded window |

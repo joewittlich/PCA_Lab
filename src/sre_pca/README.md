@@ -5,6 +5,8 @@ Use this guide when reviewing a change to the analysis, the benchmark, or the li
 For the formulas, a worked example, and questions to ask when reading a report, see
 [PCA for a new SRE](../../docs/modules/01-one-service/en-US/pca-method.md).
 
+See [From a PCA experiment to an on-call tool](../../docs/modules/01-one-service/en-US/pca-mlops.md) for ways to test and operate the benchmark and exporter over time.
+
 | Question | Where to look | What to inspect |
 |---|---|---|
 | Which measurements enter the model? | [prom.py](prom.py) and [synthetic.py](synthetic.py) | Each Prometheus query returns one time series. Check the source recorded in the report before interpreting a result. |

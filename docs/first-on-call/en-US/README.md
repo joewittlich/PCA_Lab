@@ -10,6 +10,8 @@ When reviewing a handoff, ask the learner which measurement changed, what they s
 
 Use [PCA for a new SRE](../../modules/01-one-service/en-US/pca-method.md) if a learner asks why the model measures the combination of readings. Its two-feature example shows the calculation. Then try [same size change, different direction](direction.html) to practice choosing a follow-up when a score stays low.
 
+Use the [math practice module](../../modules/01-one-service/en-US/pca-math.md) for a slower walk through the calculation. The [MLOps lesson map](../../modules/01-one-service/en-US/pca-mlops.md#connect-each-lesson-to-an-operational-task) shows which checks a team could automate before the handoff.
+
 ## Try a different run
 
 Use the report reader in the lesson to select `scores.csv` or `summary.json` from a local analysis. Select files from the same run if you want to compare them. Importing a report updates the reader. The exercise and facilitator guide continue to use the recorded case so partners can discuss the same evidence.

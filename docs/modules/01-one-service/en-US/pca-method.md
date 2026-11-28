@@ -2,6 +2,8 @@
 
 Use this guide before running Module 1 or while reading its reports. Allow about 15 minutes for the worked example and discussion. You can work alone or with a partner.
 
+Start with [Math practice for PCA](pca-math.md) if you want to learn the calculations from the beginning. Use [From a PCA experiment to an on-call tool](pca-mlops.md) to see how a team could run and verify these checks over time.
+
 ## Start with a service question
 
 Traffic rises. CPU use rises with it. Should the person on call investigate? First check whether requests succeed and finish within the service's objective. Then ask whether CPU is unusually high **for this amount of traffic**. The first question is about user impact. The second is about how two measurements move together.

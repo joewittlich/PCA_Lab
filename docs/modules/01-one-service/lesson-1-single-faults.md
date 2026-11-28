@@ -143,6 +143,8 @@ same handoff and read it as the person receiving it.
 Find the first sample after the fault label clears. If the score stays high, ask how long the metric
 query looks back and what evidence would show recovery. The [method guide](en-US/pca-method.md#use-the-artifacts-from-this-lab) explains how the reports answer different questions.
 
+Save the manifest and both reports before testing a different model setting. See [how to record and repeat the comparison](en-US/pca-mlops.md#start-with-the-tools-the-lab-already-uses).
+
 ## 7. Stop
 
 k6 in terminal 1 exits on its own at 40 minutes. To stop it sooner:
