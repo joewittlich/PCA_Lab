@@ -11,7 +11,7 @@ The scenario writes reports/runs/<run_id>.json. Analyze that window later with:
   uv run sre-scenario --profile long                               # second session, 3 hours
 
 The long profile repeats the three single faults, then adds retries, a downstream timeout,
-and a memory leak that stays after the allocator stops. See docs/long-run.md.
+and a memory leak that stays after the allocator stops. See docs/modules/01-one-service/lesson-2-combined.md.
 """
 
 from __future__ import annotations
