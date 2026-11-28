@@ -1,6 +1,6 @@
 # Facilitate one PCA prediction exercise
 
-Choose one page. Allow five minutes. With a pair, ask one person to predict the model's decision and the other to name a check for user impact. Working alone, make both decisions before opening the result. Invite the learner to revise one sentence after the reveal.
+Choose one page. Allow five minutes. Ask the learner to record the case's sample names or time window and one measurement. With a pair, ask one person to predict the model's decision and the other to name a check for user impact. Working alone, try both parts. Let learners open the hint when they want help. After the reveal, return to the same evidence and revise one sentence. Ask what the score adds and what remains uncertain.
 
 | Exercise | Ask after the reveal |
 |---|---|

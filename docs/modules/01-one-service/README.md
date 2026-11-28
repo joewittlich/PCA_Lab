@@ -11,10 +11,9 @@ Machine setup, ports, and how a manifest selects the analysis window stay in the
 
 ## Follow one result from Grafana to the report and back
 
-1. **Run the single faults lab.** Watch a healthy stretch and one change in Grafana. Record a time and what changed.
-2. **Read the report.** Find the same time on the reconstruction error plot and in the raw measurements. Write a first explanation and a question. For example, why did the score stay high after the fault label cleared?
-3. **Read for your question.** Use [PCA for a new SRE](en-US/pca-method.md#find-the-explanation-you-need). Use [Math practice for PCA](en-US/pca-math.md) if you want to calculate the score with two measurements first.
-4. **Return to the same result.** Revise your explanation. Use a timestamp, a measurement, and one fact about how the score was calculated. Say what you would still check.
+1. **First pass: observe and ask.** Run the single faults lab. Record the run ID, UTC window, and a raw measurement with units. Find the same window in the score plot and write an initial explanation or question. You can start with “I don’t know yet.”
+2. **Choose help when you need it.** Follow your question into [PCA for a new SRE](en-US/pca-method.md#find-the-explanation-you-need). Use [Math practice for PCA](en-US/pca-math.md) if you want to calculate a two-measurement score.
+3. **Second pass: revisit and explain.** Return to the original run, time window, and measurement. Revise your explanation. Say which evidence supports it, what the score adds, and what you would still check.
 
 Use the combined faults lab to repeat this with a quiet gap and a fault chapter. Check the baseline rule and the chapter times. Explain why a change in the flag count might change your view of the detector or the service.
 

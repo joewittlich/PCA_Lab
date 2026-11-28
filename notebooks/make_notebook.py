@@ -69,7 +69,12 @@ raw.tail()"""),
     md("""## 3. Align and clean the measurements
 
 If you enable seasonality removal here, the estimate uses the full window. Use it to explore a completed
-run. To evaluate an online detector, use preprocessing that only depends on observations available at the time."""),
+run. To evaluate an online detector, use preprocessing that only depends on observations available at the time.
+
+**First pass.** After drawing the plot below, write down the printed source and one UTC time window.
+Record one reading with its units and describe what changed. If you removed seasonality, the plot shows
+adjusted values. Look up the original reading in `raw` at the same time. Write an initial explanation
+or a question. You can start with “I don’t know yet.” Keep this data in the notebook while you score it."""),
     code("""frames = {}
 for name, item in loaded.items():
     frame = core.preprocess(item["raw"].drop(columns=DROP, errors="ignore"))
@@ -153,9 +158,10 @@ For a standardized row `z`, compute its component scores `t = z W`. Reconstruct 
 as `z_hat = t W^T`. Square the differences between `z` and `z_hat` and add them. This is squared prediction
 error (SPE). It measures distance from the kept space.
 
-The threshold is the 99th percentile of baseline error. Shading shows the injected faults. Pick a
-threshold crossing and compare its largest residual with the raw metrics at that time. What would
-you check to tell whether the change affected users?"""),
+The threshold is the 99th percentile of baseline error. Shading shows the injected faults.
+Read the score plot before opening help. What did the score do in the window you recorded?
+Use the [method guide](../docs/modules/01-one-service/en-US/pca-method.md#find-the-explanation-you-need)
+if you want help with the score or the raw measurements."""),
     code("""scores = core.score(model, df)
 fits[primary]["scores"] = scores
 plots.recon_timeline(scores, model.threshold, faults)
@@ -163,7 +169,12 @@ plt.show()
 core.evaluate(scores, faults, base, run_end=fits[primary]["run_end"])"""),
     code("""# Which descriptor drove each flagged sample?
 scores.loc[scores.anomaly, "top_contributor"].value_counts()"""),
-    md("""## 8. Inverse transform
+    md("""## 8. Return to your observation and try the inverse transform
+
+**Second pass.** Use the same source, UTC window, and metric you noted in step 3. Compare the scored
+rows in that window with the earlier plot and your original reading. Revise your explanation. Name the raw reading that supports
+it, what the score adds, and what you still need to check about users.
+
 Pick component coordinates `t` and reconstruct the measurements in their original units.
 The cell below stores these coordinates in `z_point`.
 

@@ -30,18 +30,22 @@
   <main>
     <h1 data-key="cases.baseline.title">A fault enters the training data</h1>
     <p data-key="cases.intro">This five-minute exercise uses generated data. A principal component analysis (PCA) model learns how CPU use and request rate change together. Its score measures how far a pair of readings falls from the learned line.</p>
-    <p data-key="cases.roles">With a partner, one person predicts what the model will flag. The other asks what to check for people using the service. On your own, answer both questions. Speak or write before you open the result.</p>
+    <p data-key="cases.roles">With a partner, one person predicts what the model will flag. The other asks what to check for people using the service. On your own, answer both questions. Speak or write before you open the result. You can start with “I don’t know yet.”</p>
     <h2 data-key="cases.observe">Read the case and make a prediction</h2>
     <p data-key="cases.baseline.setup">Two models train on 240 samples. For the second model, add 0.28 CPU cores to every tenth training sample. Each model learns its own line and uses its largest training error as its threshold. Test both on the same 180 healthy samples and the same 20 samples from one CPU fault.</p>
-    <label for="baseline-answer" data-key="cases.baseline.prompt">Which model do you expect to flag the fault? A teammate wants to keep the model that sends fewer alerts. What evidence would you ask for?</label>
+    <label for="baseline-answer" data-key="cases.baseline.prompt">Record how much CPU was added and how often it was added in training. Which model do you expect to flag the fault in the shared replay window? What evidence would you ask for?</label>
     <textarea id="baseline-answer" dir="auto" rows="3"></textarea>
+    <details>
+      <summary data-key="cases.hintTitle">Optional hint</summary>
+      <p data-key="cases.baseline.hint">Both models score the same later windows. Think about what may happen to a threshold when unusual readings enter training.</p>
+    </details>
     <details>
       <summary data-key="cases.baseline.open">Show the comparison and discuss the training period</summary>
       <p data-key="cases.baseline.clean">The original model flagged 1 of 180 healthy samples and 20 of 20 fault samples. Its threshold was about 0.089.</p>
       <p data-key="cases.baseline.altered">The model trained with the added CPU use flagged 0 of 180 healthy samples and 0 of 20 fault samples. Its threshold rose to about 3.856. It missed the entire replay.</p>
       <p data-key="cases.baseline.debrief">Ask the service owner what happened during training. Compare the two models on other known incidents and healthy periods before changing the alert. Which of those checks would help your teammate decide?</p>
     </details>
-    <p data-key="cases.feedback">Discuss one observation, one uncertainty, and one check. Revise your answer if the discussion changes your decision.</p>
+    <p data-key="cases.feedback">Return to the same healthy and replay windows. Compare the counts and thresholds. Revise your first explanation and state what remains uncertain about using either model.</p>
     <button type="button" hidden data-key="cases.save">Save your answer as text</button>
     <p role="status"></p>
     <template id="empty" data-key="cases.empty">Enter an answer before saving.</template>

@@ -1,12 +1,12 @@
 # Review the first on-call exercise
 
-Start with [Your first on-call handoff](index.html). Download and extract the files before opening the page in a browser. Allow about 15 minutes. A learner can work alone or with a partner. Keep the facilitator guide closed until the learner has given a handoff.
+Start with [Your first on-call handoff](index.html). Download and extract the files before opening the page in a browser. Allow about 15 minutes. A learner can work alone or with a partner. Give the learner time to record a first observation and a score row before offering help. Let them choose when to open the hint or facilitator guide.
 
 ## Follow the evidence
 
 The exercise uses one recorded Prometheus run with simulated traffic. The [score file](../evidence/scores.csv) contains 32 rows in time order. The [summary](../evidence/summary.json) reports 22 training rows, two held-out normal rows, and seven rows during one injected delay. The remaining row came immediately after the delay. The evaluation leaves it out of the normal count to allow for recovery. The two p95 estimates in the first round came from separate 30-second histogram checks. Review the detector scores using the CSV and the fault labels using the same row timestamps.
 
-When reviewing a handoff, ask the learner which measurement changed, what they still need to know about users, and who will check it. Seven flagged samples during the delay describe one event. Only two normal samples were held out. These counts leave the rate of unnecessary pages in ordinary operation uncertain.
+For the second pass, return to the learner's selected UTC row and the original request-time estimates. The saved CSV supplies the score and fault label at that UTC time. The raw series needed to match the request-time estimates to an exact score row is unavailable. Ask what the learner can support with the available evidence, what the score adds, and who will check what remains uncertain. Seven flagged samples during the delay describe one event. Only two normal samples were held out. These counts leave the rate of unnecessary pages in ordinary operation uncertain.
 
 Use [PCA for a new SRE](../../modules/01-one-service/en-US/pca-method.md) if a learner asks why the model measures the combination of readings. Its two-feature example shows the calculation. Then try [same size change, different direction](direction.html) to practice choosing a follow-up when a score stays low.
 
