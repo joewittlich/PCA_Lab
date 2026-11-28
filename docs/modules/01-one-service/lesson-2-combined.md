@@ -72,6 +72,8 @@ Docker Desktop's `node_mem_used_frac` and `node_cpu_busy` wander over three hour
 
 ## 5. Analyze twice
 
+Pick a UTC time in Grafana when something changes or stays high. Before comparing the two reports, write down what you see and what you expect the detector to flag. Save a question about the first report.
+
 When the scenario prints `scenario done`, run the two commands it prints. The same window is:
 
 ```bash
@@ -97,6 +99,8 @@ Plots and `scores.csv` are written in the reports directory you named. Both dire
 The live exporter is a third comparison, not part of the script. During the last hour its default training window is the most recent 30 minutes, so a slow ramp can fall inside what it treats as normal. The one-shot analysis above keeps the original baseline and still flags that ramp. See [src/sre_pca/README.md](../../../src/sre_pca/README.md) for the exporter's own checks.
 
 ### Compare the evidence before changing an alert
+
+Read the relevant part of the [method guide](en-US/pca-method.md#find-the-explanation-you-need). Then return to the time you picked and revise your explanation using the score and raw readings.
 
 Read the same two chapters in both output directories. Choose one recovery gap and one fault chapter.
 For each, compare the number of samples, the flagged fraction, and the time to the first flag.

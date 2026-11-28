@@ -8,9 +8,17 @@ Each reading gets a coordinate along each new axis. If a few axes capture most o
 
 ## How to use this guide
 
-Use this guide before running Module 1 or while reading its reports. Allow about 15 minutes for the worked example and discussion. You can work alone or with a partner.
+Start with a question from your own run or from the recorded exercise. Keep the report open. Allow about 15 minutes for the worked example and discussion. You can work alone or with a partner.
 
-Start with [Math practice for PCA](pca-math.md) if you want to learn the calculations from the beginning. Use [From a PCA experiment to an on-call tool](pca-mlops.md) to see how a team could run and verify these checks over time.
+### Find the explanation you need
+
+| What you see | Read next | Check when you return to the same time |
+|---|---|---|
+| Traffic is high and the score is low. | [Projection by hand](pca-math.md#4-find-the-closest-point-and-calculate-the-error) | Check whether related measurements still move together. Check request success, latency, and capacity. |
+| A score crosses the threshold or one metric appears as the top contributor. | [How the lab gets a score](#how-the-lab-gets-a-score) | Compare the contributing feature with the raw readings and the training window. |
+| The fault label clears while the score stays high. | [Use the artifacts from this lab](#use-the-artifacts-from-this-lab) | Check the metric lookback and look for a later return to the earlier levels. |
+
+When you return to the report, explain what changed in your first interpretation and why. Use one raw measurement as evidence. For more practice, work through [Math practice for PCA](pca-math.md). To plan checks you can repeat, use [From a PCA experiment to an on-call tool](pca-mlops.md).
 
 ## Start with a service question
 
