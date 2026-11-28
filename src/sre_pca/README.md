@@ -2,6 +2,9 @@
 
 Use this guide when reviewing a change to the analysis, the benchmark, or the live exporter. Run commands from the repository root with the project's Python dependencies installed.
 
+For the formulas, a worked example, and questions to ask when reading a report, see
+[PCA for a new SRE](../../docs/modules/01-one-service/en-US/pca-method.md).
+
 | Question | Where to look | What to inspect |
 |---|---|---|
 | Which measurements enter the model? | [prom.py](prom.py) and [synthetic.py](synthetic.py) | Each Prometheus query returns one time series. Check the source recorded in the report before interpreting a result. |

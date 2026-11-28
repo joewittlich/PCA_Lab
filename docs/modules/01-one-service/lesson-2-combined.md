@@ -86,7 +86,7 @@ When the scenario prints `scenario done`, run the two commands it prints. The sa
 
 The first pass trains on the manifest baseline: loaded traffic up to two minutes before the latency chapter. Thirty minutes leaves enough samples for `baseline_rule` `manifest`.
 
-The second pass removes the 5-minute traffic wave before fitting. The period is 20 samples because the wave is 300 s and the default step is 15 s. Compare the chapter table, not only the single detection rate. A three-hour detection number mixes the quiet gaps with the incidents.
+The second pass estimates and removes a seasonal component from the full run before fitting. The period is 20 samples because the traffic wave is 300 s and the default step is 15 s. This is a retrospective comparison. The seasonal estimate can use observations after the time under review. Compare the chapter tables to see how the change affects quiet gaps and incidents.
 
 `summary.json` includes a `chapters` list when the manifest has chapters. Each entry has the flagged fraction, the seconds from the chapter start to the first flagged sample, and the top contributors in the order they first appear among flagged rows. For the timeout chapter, that order is the handoff to look for: latency, then in-flight requests, then errors. A chapter with no flagged sample has `seconds_to_first_flag` null.
 
@@ -95,6 +95,18 @@ The held-out normal row still mixes every unlabeled, non-baseline sample, includ
 Plots and `scores.csv` are written in the reports directory you named. Both directories are gitignored with the rest of `reports/`.
 
 The live exporter is a third comparison, not part of the script. During the last hour its default training window is the most recent 30 minutes, so a slow ramp can fall inside what it treats as normal. The one-shot analysis above keeps the original baseline and still flags that ramp. See [src/sre_pca/README.md](../../../src/sre_pca/README.md) for the exporter's own checks.
+
+### Compare the evidence before changing an alert
+
+Read the same two chapters in both output directories. Choose one recovery gap and one fault chapter.
+For each, compare the number of samples, the flagged fraction, and the time to the first flag.
+Check the raw measurements at the first crossing. During the leak tail, compare resident memory
+with request success and request time. A memory level shift can matter for capacity even when users
+can still complete requests.
+
+Tell a partner which change in the results matters for a responder and which evidence you would
+need before testing the change on live traffic. On your own, write both sides of that exchange.
+Use the [method guide](en-US/pca-method.md#use-the-artifacts-from-this-lab) to check the assumptions in your comparison.
 
 ## 6. Stop
 

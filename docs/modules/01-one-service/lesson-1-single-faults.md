@@ -132,6 +132,17 @@ The held-out normal row can stay elevated after the faults. Memory levels such a
 
 To browse the numbers in the lesson page, open `docs/first-on-call/en-US/index.html` in a browser and select `reports/scores.csv` or `reports/summary.json`. The page reads the files locally.
 
+### Explain one flag to another responder
+
+Choose the first flagged row during one known fault. Use the run manifest and the UTC time in
+`scores.csv` to align it with `raw_metrics.png` or Grafana. Compare the feature with the largest
+residual to one measurement of user impact, such as the fraction of requests that finish successfully.
+Give a teammate the observation, one uncertainty, and a named next check. On your own, write the
+same handoff and read it as the person receiving it.
+
+Find the first sample after the fault label clears. If the score stays high, ask how long the metric
+query looks back and what evidence would show recovery. The [method guide](en-US/pca-method.md#use-the-artifacts-from-this-lab) explains how the reports answer different questions.
+
 ## 7. Stop
 
 k6 in terminal 1 exits on its own at 40 minutes. To stop it sooner:

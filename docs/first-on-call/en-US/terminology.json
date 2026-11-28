@@ -85,6 +85,30 @@
       "context": "The score adds squared differences after standardization. It has no time units. Larger values mean a larger mismatch.",
       "machine_tokens": ["recon_error"]
     },
+    "principal_component": {
+      "preferred": "principal component",
+      "meaning": "A direction that describes variation in the scaled training measurements.",
+      "context": "The first component describes the most variation. Use a different term for the coordinate of a sample along that direction.",
+      "machine_tokens": ["PC1", "PC2"]
+    },
+    "component_score": {
+      "preferred": "component score",
+      "meaning": "The coordinate of one standardized sample along one principal component.",
+      "context": "Use a different term for reconstruction error. A large component score can occur with a small reconstruction error.",
+      "machine_tokens": []
+    },
+    "loading": {
+      "preferred": "loading",
+      "meaning": "The weight of one feature in a principal component.",
+      "context": "A loading describes a learned direction. A residual describes the difference left over for a single sample.",
+      "machine_tokens": []
+    },
+    "residual": {
+      "preferred": "residual",
+      "meaning": "A standardized feature value minus its reconstructed value for the same sample.",
+      "context": "The sum of squared residuals gives the reconstruction error. The feature with the largest squared residual contributes the most to this error.",
+      "machine_tokens": ["recon_error", "top_contributor"]
+    },
     "threshold": {
       "preferred": "threshold",
       "meaning": "The score a sample must exceed for the detector to flag it.",
