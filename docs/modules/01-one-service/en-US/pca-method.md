@@ -1,5 +1,13 @@
 # PCA for a new SRE
 
+## What is PCA?
+
+**Principal component analysis (PCA)** finds new axes for a set of measurements. Picture a scatterplot of CPU use and request rate. If the points form a long band, the first new axis points along that band. It points in the direction in which the readings spread out the most. That axis is the **first principal component**. Each next component points at a right angle to the earlier ones and captures as much of the remaining spread as it can.
+
+Each reading gets a coordinate along each new axis. If a few axes capture most of the spread, their coordinates can summarize many measurements. In this lab, we use the kept axes to reconstruct each reading. The squared distance between the reading and its reconstruction is the lab's anomaly score. A large error means the reading fits the learned pattern poorly. Check request success and latency to find out how users were affected.
+
+## How to use this guide
+
 Use this guide before running Module 1 or while reading its reports. Allow about 15 minutes for the worked example and discussion. You can work alone or with a partner.
 
 Start with [Math practice for PCA](pca-math.md) if you want to learn the calculations from the beginning. Use [From a PCA experiment to an on-call tool](pca-mlops.md) to see how a team could run and verify these checks over time.
