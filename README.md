@@ -4,6 +4,12 @@ A local, vendor-agnostic sandbox for trying **PCA / reconstruction-error anomaly
 service metrics. Use Docker Compose to generate live observations from the demo service. Use the
 Python CLI or notebook to study generated data. The recorded on-call exercise needs only a browser.
 
+**Principal component analysis (PCA)** finds the main directions in which a set of measurements varies.
+Keeping a few of those directions can summarize many related measurements. The lab uses the error left
+after that summary to flag unusual combinations. Start with the [single faults lab](docs/modules/01-one-service/lesson-1-single-faults.md).
+Watch the metrics in Grafana. Choose one result in the report that you want to explain. Read
+[PCA for a new SRE](docs/modules/01-one-service/en-US/pca-method.md), then return to that result and explain what you see.
+
 **Preparing for your first on-call rotation?** Download and extract the repository ZIP, then open
 `docs/first-on-call/en-US/index.html` in your browser. The [US English lesson](docs/first-on-call/en-US/index.html)
 includes the incident exercise, a facilitator guide, and a local report reader. You can copy the HTML file alone

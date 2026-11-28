@@ -8,11 +8,12 @@ md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 cells = [
     md("""# SRE PCA starter notebook
 
-Goal: learn what *normal* looks like for a service from correlated metrics, then flag samples whose
-**reconstruction error** says "this isn't just more load, it's a new kind of behaviour".
+Use PCA to ask whether related service measurements still move together as they did during training.
+Use request success and request time to check what users experience.
 
-Pipeline: **Prometheus HTTP API → pandas → align → standardize → (optional) remove seasonality → PCA on a
-baseline window → scree / PC1-PC2 / reconstruction error → inverse transform**.
+The notebook aligns and cleans the measurements, optionally removes seasonality, then selects the
+baseline and fits the feature scales and principal components on that baseline. Read
+[PCA for a new SRE](../docs/modules/01-one-service/en-US/pca-method.md) for the history and a calculation you can do by hand.
 
 If Prometheus isn't reachable (stack not running), it falls back to **synthetic data** so every cell still runs.
 The reusable logic lives in `src/sre_pca/` - this notebook shows the math step by step."""),
@@ -26,7 +27,9 @@ pd.set_option("display.width", 140)
 %matplotlib inline"""),
     md("""## 1. Settings
 `SOURCE`: `"auto"` (Prometheus if reachable, else synthetic), `"prometheus"`, or `"synthetic"`.
-`MINUTES`: lookback from the moment this cell runs. `sre-pca --run <id>` uses the window in `reports/runs/<id>.json` instead. This notebook does not read that file. After a scenario, set MINUTES so the pull still covers the run, or analyze with the CLI."""),
+`MINUTES` controls how far back the notebook queries from the moment this cell runs. Set it so
+the query still covers the scenario. To use the recorded time window in `reports/runs/<id>.json`,
+run `sre-pca --run <id>` from the terminal."""),
     code("""import os
 SOURCE = os.getenv("SRE_PCA_SOURCE", "auto")
 PROM_URL = prom.PROM_URL        # http://localhost:9090 unless $PROM_URL is set
@@ -47,7 +50,10 @@ Fault flags come from the demo app's `demo_fault_active{type=...}` gauge, so we 
 raw, faults, used = core.load_metrics(SOURCE, MINUTES, STEP, PROM_URL)
 print(f"\\nsource used: {used}; raw shape {raw.shape}")
 raw.tail()"""),
-    md("## 3. Align / clean, optional seasonality removal"),
+    md("""## 3. Align and clean the measurements
+
+If you enable seasonality removal here, the estimate uses the full window. Use it to explore a completed
+run. To evaluate an online detector, use preprocessing that only depends on observations available at the time."""),
     code("""df = core.preprocess(raw.drop(columns=DROP, errors="ignore"))  # drop sparse cols, fill short gaps, drop NaN rows
 faults = faults.reindex(df.index).fillna(0).astype(int)
 if DESEASON:
@@ -62,9 +68,11 @@ print(f"baseline rows: {base.sum()} of {len(df)}  ({df.index[base][0]} -> {df.in
 
 model = core.fit_pca(df[base], var_target=VAR_TARGET)
 pd.DataFrame({"mu": model.mu, "sigma": model.sigma}).round(4)"""),
-    md("""## 5. Scree plot + loadings
-Bars = share of baseline variance per PC. PC1 is typically "load goes up, everything goes up".
-Loadings say what each PC *means* (weights on the original descriptors)."""),
+    md("""## 5. Read the scree plot and loadings
+
+Each bar shows the share of standardized baseline variance along one component. The loadings are
+the weights on the standardized features. Compare the weights for request rate and CPU on PC1.
+If both point in the same direction, the component can describe how the two rise and fall together."""),
     code("""plots.scree(model)
 plt.show()
 print(f"kept k={model.k} PCs, cumulative explained = {model.explained[:model.k].sum():.1%}")
@@ -73,22 +81,28 @@ model.loadings().round(2)"""),
     code("""plots.pc_scatter(model, df, base, faults)
 plt.show()"""),
     md("""## 7. Reconstruction error over time
-Project each sample onto the kept PCs and back: x_hat = (z W) W^T. The leftover
-||z - z_hat||^2 (SPE / Q statistic) is what normal structure can't explain.
-Threshold = 99th percentile of baseline error. Shaded bands = injected faults."""),
+
+For a standardized row `z`, compute its component scores `t = z W`. Reconstruct the standardized row
+as `z_hat = t W^T`. Square the differences between `z` and `z_hat` and add them. This is squared prediction
+error (SPE). It measures distance from the kept space.
+
+The threshold is the 99th percentile of baseline error. Shading shows the injected faults. Pick a
+threshold crossing and compare its largest residual with the raw metrics at that time. What would
+you check to tell whether the change affected users?"""),
     code("""scores = core.score(model, df)
 plots.recon_timeline(scores, model.threshold, faults)
 plt.show()
 core.evaluate(scores, faults, base)"""),
     code("""# Which descriptor drove each flagged sample?
 scores.loc[scores.anomaly, "top_contributor"].value_counts()"""),
-    md("""## 8. Going backwards: inverse transform
-Pick a point in PC space (e.g. outside the normal cloud) and back-calculate descriptors in real units:
+    md("""## 8. Inverse transform
+Pick component coordinates `t` and reconstruct the measurements in their original units.
+The cell below stores these coordinates in `z_point`.
 
-$$x = \\mu + \\sigma \\odot (z\\,W^\\top)$$
+$$\\hat{x} = \\mu + \\sigma \\odot (t\\,W^\\top)$$
 
-PCs beyond the ones you set are held at 0 (= baseline average). Linear model, so far-out points are
-extrapolation: expect physically impossible values (negative latency, error ratio > 1)."""),
+The lab sets coordinates you leave out to zero. This returns a point in the kept space. Far from
+training data, the linear model can give impossible values, such as negative request time."""),
     code("""z_point = np.array([3.0, -2.0])[: model.k]     # change me
 
 W = model.W                                     # (n_descriptors, k)
@@ -101,6 +115,8 @@ pd.DataFrame({"baseline_mean": model.mu, "back_calculated": x_lib,
     code("""# Sanity check: project the back-calculated row forward again -> should land on z_point
 model.transform(x_lib.to_frame().T).round(6)"""),
     md("""## 9. Next steps
+- Use [Math practice for PCA](../docs/modules/01-one-service/en-US/pca-math.md) to check a two-feature score by hand.
+- See [From a PCA experiment to an on-call tool](../docs/modules/01-one-service/en-US/pca-mlops.md) to plan repeatable checks.
 - Run the scripted scenario longer, or change fault sizes (`uv run sre-fault latency 120`) to see detection limits.
 - Try `DESEASON = "stl"` with a longer run.
 - Compare with `sklearn.ensemble.IsolationForest` on the same standardized matrix.

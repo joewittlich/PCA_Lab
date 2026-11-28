@@ -104,6 +104,7 @@
     "guide.paging": "Discuss the paging decision",
     "guide.policy": "One possible decision is to keep the score on the dashboard for now. The detector caught one slowdown. Only two normal samples were reserved for evaluation. Before using it to wake someone, check a longer healthy period and ordinary deployments for unnecessary alerts. Replay other incidents to see whether it gives responders enough time to help.",
     "guide.cost": "Ask the learner to name one comparison they would make and one cost they would consider, such as waking someone during a healthy deployment or missing a slowdown that stops people from completing a task.",
+    "guide.lowScore": "After the handoff, try this question. Traffic reaches a new high and CPU rises in its usual proportion. The detector gives a low score. Which user task and capacity measurement would you check before saying the service is healthy?",
     "guide.sourceScores": "Recorded samples and fault labels (CSV)",
     "guide.sourceSummary": "Recorded run summary (JSON)",
     "report.title": "Explore your report",

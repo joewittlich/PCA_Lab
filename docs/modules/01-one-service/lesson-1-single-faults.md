@@ -85,6 +85,8 @@ Each toggle is published as `demo_fault_active` and appended to the run manifest
 
 ## 5. Analyze the recorded run
 
+While the scenario runs, look at request rate, latency, errors, and CPU in Grafana. Compare the healthy stretch with one fault or recovery period. Write down the UTC time and one change you can point to. Use that time again in the report.
+
 Still in **terminal 2**, when you see `scenario done`, run the command it prints. That command names the run id. The same window is also:
 
 ```bash
@@ -104,6 +106,8 @@ Training uses the loaded stretch up to two minutes before the first fault. That 
 The command keeps enough components to explain 90% of baseline variance and sets the anomaly threshold at the 0.99 quantile of baseline reconstruction error.
 
 ## 6. Read the finished report
+
+Open `reports/recon_error.png` first. Find the time you recorded from Grafana. What did the score do around that time? Write one sentence about what you think happened and one question the score raises. A missed flag or a score that stays high after the fault label clears can also be your example.
 
 The terminal prints the source, row count, components kept, threshold, loadings, a detection table, and one inverse-transform example. A finished live run says `source=prometheus`.
 
@@ -131,6 +135,14 @@ The held-out normal row can stay elevated after the faults. Memory levels such a
 ```
 
 To browse the numbers in the lesson page, open `docs/first-on-call/en-US/index.html` in a browser and select `reports/scores.csv` or `reports/summary.json`. The page reads the files locally.
+
+### Return to your first explanation
+
+Read the part of the [method guide](en-US/pca-method.md#find-the-explanation-you-need) that answers your question. Then reopen the same report and find the same UTC time. Use `scores.csv` to find the nearest sample. Compare the feature with the largest residual to a measurement of user impact, such as the fraction of requests that finish successfully.
+
+Revise your first sentence. Explain what the score measured and cite the raw reading or plot that supports your explanation. If the score stayed high after the label cleared, check how far the metric query looks back. Give a teammate your revised observation, one uncertainty, and a named next check. On your own, write the handoff and read it as the person receiving it.
+
+Save the manifest and both reports before testing a different model setting. See [how to record and repeat the comparison](en-US/pca-mlops.md#start-with-the-tools-the-lab-already-uses).
 
 ## 7. Stop
 
