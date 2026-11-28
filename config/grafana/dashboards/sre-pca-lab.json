@@ -36,7 +36,21 @@
             "fillOpacity": 10
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "all" },
+            "properties": [
+              { "id": "custom.lineWidth", "value": 2 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "2xx" },
+            "properties": [
+              { "id": "custom.lineWidth", "value": 2 },
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -56,6 +70,24 @@
           "refId": "A",
           "expr": "sum by (endpoint) (rate(http_requests_total{job=\"demo-app\"}[1m]))",
           "legendFormat": "{{endpoint}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "sum(rate(http_requests_total{job=\"demo-app\"}[1m]))",
+          "legendFormat": "all"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "sum(rate(http_requests_total{job=\"demo-app\",status=~\"2..\"}[1m]))",
+          "legendFormat": "2xx"
         }
       ]
     },
@@ -101,6 +133,15 @@
           "refId": "A",
           "expr": "sum(rate(http_requests_total{job=\"demo-app\",status=~\"5..\"}[1m])) / clamp_min(sum(rate(http_requests_total{job=\"demo-app\"}[1m])), 1e-9)",
           "legendFormat": "5xx ratio"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "max(demo_fault_value{job=\"demo-app\",type=\"errors\"})",
+          "legendFormat": "injected error rate"
         }
       ]
     },
@@ -170,7 +211,7 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "App process CPU (cores) & in-flight",
+      "title": "App CPU (left) and in-flight (right)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -186,10 +227,19 @@
           "unit": "short",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 10
+            "fillOpacity": 10,
+            "axisLabel": "cores"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "in-flight" },
+            "properties": [
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.axisLabel", "value": "requests" }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -267,9 +317,9 @@
       ]
     },
     {
-      "id": 6,
+      "id": 9,
       "type": "timeseries",
-      "title": "Injected faults",
+      "title": "Memory (app RSS left, node fraction right)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -282,13 +332,23 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "decmbytes",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 10
+            "fillOpacity": 10,
+            "axisLabel": "MB"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "node memory used" },
+            "properties": [
+              { "id": "unit", "value": "percentunit" },
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.axisLabel", "value": "fraction" }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -306,7 +366,108 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "demo_fault_active{job=\"demo-app\"}",
+          "expr": "process_resident_memory_bytes{job=\"demo-app\"} / 1e6",
+          "legendFormat": "app RSS"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "max(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+          "legendFormat": "node memory used"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "state-timeline",
+      "title": "Injected faults",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 80,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "off", "color": "transparent", "index": 0 },
+                "1": { "text": "on", "index": 1 }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "latency" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "cpu" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "errors" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "retries" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#c15c17" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "client_retries" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff780a" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "downstream" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "timeout" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb357" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "leak" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#b877d9" } }]
+          }
+        ]
+      },
+      "options": {
+        "mergeValues": false,
+        "showValue": "never",
+        "alignValue": "center",
+        "rowHeight": 0.85,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "max by (type) (demo_fault_active{job=\"demo-app\"})",
           "legendFormat": "{{type}}"
         }
       ]
@@ -321,7 +482,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 34,
         "w": 12,
         "h": 8
       },
@@ -366,7 +527,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 24,
+        "y": 34,
         "w": 12,
         "h": 8
       },
