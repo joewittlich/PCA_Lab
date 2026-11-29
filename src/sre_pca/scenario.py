@@ -10,10 +10,12 @@ The scenario writes reports/runs/<run_id>.json. Analyze that window later with:
   uv run sre-scenario --baseline-min 5 --fault-min 2 --gap-min 2   # quicker (~17 min)
   uv run sre-scenario --profile long                               # module 1 lesson 2, 3 hours
   uv run sre-scenario --profile dependencies                       # module 2 lesson 1, 36 minutes
+  uv run sre-scenario --profile dependencies-long                  # module 2 lesson 2, 95 minutes
 
 The long profile repeats the three single faults, then adds retries, a downstream timeout,
 and a memory leak that stays after the allocator stops. See docs/modules/01-one-service/lesson-2-combined.md.
 The dependencies profile is module 2 lesson 1. See docs/modules/02-dependencies/lesson-1-where-it-sits.md.
+The dependencies-long profile is module 2 lesson 2. See docs/modules/02-dependencies/lesson-2-wave-and-breaker.md.
 """
 
 from __future__ import annotations
@@ -32,6 +34,10 @@ STEPS = [("latency", "300"), ("cpu", "on"), ("errors", "0.2")]
 RAMP_STEP_S = 30.0
 LONG_LOAD = "3h30m"
 DEPENDENCY_LOAD = "50m"
+DEPENDENCY_LONG_LOAD = "2h30m"
+# Database error probability for lesson 2. The wave rises from the start to the peak, then returns.
+DB_WAVE_START = "0.05"
+DB_WAVE_PEAK = "0.80"
 
 
 @dataclass(frozen=True)
@@ -39,7 +45,8 @@ class Chapter:
     """One named stretch of the long session.
 
     ``faults`` are applied together at the start. ``ramp`` moves one fault from its first value
-    to its last across the chapter. ``stop_leak`` ends allocation and leaves the memory held.
+    to its last across the chapter. ``wave`` rises from its first value to its peak at the midpoint,
+    then returns to the first value. ``stop_leak`` ends allocation and leaves the memory held.
     """
 
     name: str
@@ -47,6 +54,7 @@ class Chapter:
     role: str
     faults: tuple[tuple[str, str], ...] = ()
     ramp: tuple[str, str, str] | None = None
+    wave: tuple[str, str, str] | None = None
     stop_leak: bool = False
 
 
@@ -92,6 +100,28 @@ def dependency_chapters() -> list[Chapter]:
     ]
 
 
+def dependency_long_chapters() -> list[Chapter]:
+    """95 minutes: a database error wave with retries, then the same fault behind a breaker."""
+    return [
+        Chapter("baseline", 20, "baseline"),
+        Chapter(
+            "retry-wave",
+            30,
+            "fault",
+            faults=(("retries", "2"), ("client_retries", "1")),
+            wave=("db_errors", DB_WAVE_START, DB_WAVE_PEAK),
+        ),
+        Chapter("recovery-wave", 10, "recovery"),
+        Chapter(
+            "breaker",
+            20,
+            "fault",
+            faults=(("breaker", "on"), ("db_errors", DB_WAVE_PEAK)),
+        ),
+        Chapter("tail", 15, "unlabeled"),
+    ]
+
+
 def _sleep(minutes: float, label: str) -> None:
     end = time.time() + minutes * 60
     while (left := end - time.time()) > 0:
@@ -108,6 +138,7 @@ def _start_chapter(manifest: dict, chapter: Chapter, root: Path, stamp: datetime
         "end": None,
         "faults": {kind: value for kind, value in chapter.faults},
         "ramp": list(chapter.ramp) if chapter.ramp else None,
+        "wave": list(chapter.wave) if chapter.wave else None,
     })
     runs.write_manifest(manifest, root, make_latest=False)
 
@@ -130,6 +161,7 @@ def _remember_plan(manifest: dict, chapters: list[Chapter], root: Path) -> None:
             "minutes": chapter.minutes,
             "faults": {kind: value for kind, value in chapter.faults},
             "ramp": list(chapter.ramp) if chapter.ramp else None,
+            "wave": list(chapter.wave) if chapter.wave else None,
         })
         offset += chapter.minutes
     manifest["plan"] = plan
@@ -143,6 +175,12 @@ def _ramp_steps(start: float, end: float, minutes: float) -> list[tuple[float, f
     if n == 1:
         return [(end, sleep)]
     return [(start + (end - start) * i / (n - 1), sleep) for i in range(n)]
+
+
+def _wave_steps(start: float, peak: float, minutes: float) -> list[tuple[float, float]]:
+    """Rise from ``start`` to ``peak`` over the first half, then return to ``start``."""
+    half = minutes / 2
+    return _ramp_steps(start, peak, half) + _ramp_steps(peak, start, half)
 
 
 def _release(set_fault: Callable[..., dict]) -> None:
@@ -167,6 +205,8 @@ def run_scenario(
         return _run_long(runs_dir=runs_dir, sleep=sleep, now=now, set_fault=set_fault)
     if profile == "dependencies":
         return _run_dependencies(runs_dir=runs_dir, sleep=sleep, now=now, set_fault=set_fault)
+    if profile == "dependencies-long":
+        return _run_dependencies_long(runs_dir=runs_dir, sleep=sleep, now=now, set_fault=set_fault)
     if profile != "default":
         raise ValueError(f"unknown scenario profile {profile!r}")
     return _run_default(
@@ -320,6 +360,45 @@ def _run_dependencies(
     return manifest
 
 
+def _run_dependencies_long(
+    *,
+    runs_dir: Path,
+    sleep: Callable[[float, str], None],
+    now: Callable[[], datetime],
+    set_fault: Callable[..., dict],
+) -> dict:
+    chapters = dependency_long_chapters()
+    manifest = runs.begin_scenario(runs_dir, now())
+
+    def log(event: str) -> None:
+        stamp = now()
+        print(f"[{runs.iso(stamp)}] {event}")
+        runs.record_event(manifest, event, runs_dir, now=stamp)
+
+    _remember_plan(manifest, chapters, runs_dir)
+    total = sum(chapter.minutes for chapter in chapters)
+    print(
+        f"Module 2 lesson 2 will take ~{total:.0f} min. "
+        f"Start it with load already running, for example load-bg {DEPENDENCY_LONG_LOAD} 20."
+    )
+    print("Ctrl+C resets faults.")
+    print(f"Recording {runs_dir / (manifest['run_id'] + '.json')}")
+    offset = 0.0
+    for chapter in chapters:
+        print(f"  {offset:6.0f} min  {chapter.name} ({chapter.minutes:.0f} min, {chapter.role})")
+        offset += chapter.minutes
+    try:
+        for chapter in chapters:
+            _play_chapter(chapter, manifest, runs_dir, sleep, now, set_fault, log)
+        log("scenario done")
+    except KeyboardInterrupt:
+        _end_chapter(manifest, runs_dir, now())
+        _release(set_fault)
+        log("interrupted - faults reset")
+        raise
+    return manifest
+
+
 def _play_chapter(
     chapter: Chapter,
     manifest: dict,
@@ -339,17 +418,26 @@ def _play_chapter(
         set_fault(kind, value)
         log(f"fault {kind}={value} ON")
         active.append(kind)
+    steps: list[tuple[float, float]] | None = None
+    stepped: str | None = None
     if chapter.ramp:
         kind, raw_start, raw_end = chapter.ramp
+        steps = _ramp_steps(float(raw_start), float(raw_end), chapter.minutes)
+        stepped = kind
+    elif chapter.wave:
+        kind, raw_start, raw_peak = chapter.wave
+        steps = _wave_steps(float(raw_start), float(raw_peak), chapter.minutes)
+        stepped = kind
+    if steps is not None and stepped is not None:
         first = True
-        for value, pause in _ramp_steps(float(raw_start), float(raw_end), chapter.minutes):
+        for value, pause in steps:
             rendered = f"{value:.3f}"
-            set_fault(kind, rendered)
-            log(f"fault {kind}={rendered} ON" if first else f"fault {kind}={rendered}")
+            set_fault(stepped, rendered)
+            log(f"fault {stepped}={rendered} ON" if first else f"fault {stepped}={rendered}")
             first = False
-            sleep(pause, f"{chapter.name} {kind}")
-        if kind not in active:
-            active.append(kind)
+            sleep(pause, f"{chapter.name} {stepped}")
+        if stepped not in active:
+            active.append(stepped)
     else:
         sleep(chapter.minutes, chapter.name)
     if chapter.stop_leak:
@@ -365,7 +453,7 @@ def _play_chapter(
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sre-scenario", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--profile", choices=["default", "long", "dependencies"], default="default")
+    p.add_argument("--profile", choices=["default", "long", "dependencies", "dependencies-long"], default="default")
     p.add_argument("--baseline-min", type=float, default=10)
     p.add_argument("--fault-min", type=float, default=3)
     p.add_argument("--gap-min", type=float, default=3)
@@ -399,6 +487,10 @@ def main(argv: list[str] | None = None) -> int:
         run_id = manifest["run_id"]
         print(f"Now analyze it:  uv run sre-pca --run {run_id} --features app --reports-dir reports/module2-short-app")
         print(f"  uv run sre-pca --run {run_id} --features dependencies --reports-dir reports/module2-short")
+    elif a.profile == "dependencies-long":
+        run_id = manifest["run_id"]
+        print(f"Now analyze it:  uv run sre-pca --run {run_id} --features app --reports-dir reports/module2-long-app")
+        print(f"  uv run sre-pca --run {run_id} --features dependencies --reports-dir reports/module2-long")
     else:
         print(f"Now analyze it:  uv run sre-pca --run {manifest['run_id']}")
     return 0

@@ -1,8 +1,10 @@
 """Live wiring check for the module 2 stack.
 
 Confirms fault forwarding, a slow scan, a lock hold, the external client path, and that Prometheus
-is scraping the new series. It injects faults and does not start k6. Everyday ``pytest`` skips it.
-Run it with the dependency stack already up, and only when a lesson is not in progress:
+is scraping the new series. A second test checks the lesson 2 path: a database error fails
+``/api/items``, retries stay bounded, and the breaker returns 503 without waiting. It injects
+faults and does not start k6. Everyday ``pytest`` skips it. Run it with the dependency stack
+already up, and only when a lesson is not in progress:
 
     uv run pytest -q -m dependencies_smoke
     ./scripts/lab.sh test-dependencies
@@ -30,6 +32,8 @@ PROM = os.getenv("PROM_URL", "http://localhost:9090")
 DB_COUNT = 'sum(db_query_duration_seconds_count{job="db"})'
 EXT_COUNT = 'sum(demo_external_requests_total{job="demo-app"})'
 FAULT_SCAN = 'demo_fault_active{job="demo-app",type="db_scan"}'
+FAULT_DB_ERRORS = 'demo_fault_active{job="demo-app",type="db_errors"}'
+FAULT_BREAKER = 'demo_fault_active{job="demo-app",type="breaker"}'
 SCRAPE_WAIT_S = 20
 
 
@@ -59,12 +63,13 @@ def _get(path: str, timeout: float) -> tuple[int, float]:
         return exc.code, time.perf_counter() - started
 
 
-def _container_running(name: str) -> bool:
+def _k6_running() -> bool:
+    """True when a load container is running. ``compose run`` names it ``sre-pca-lab-k6-run-<id>``."""
     result = subprocess.run(
-        ["docker", "inspect", "-f", "{{.State.Running}}", name],
+        ["docker", "ps", "--filter", "status=running", "--format", "{{.Names}}"],
         capture_output=True, text=True, check=False,
     )
-    return result.returncode == 0 and result.stdout.strip() == "true"
+    return any("k6" in name for name in result.stdout.split())
 
 
 def _scenario_running() -> bool:
@@ -119,7 +124,7 @@ def _require_dependency_stack() -> None:
 
 
 def _refuse_if_lesson_running() -> None:
-    if _container_running("k6") or _scenario_running():
+    if _k6_running() or _scenario_running():
         pytest.fail(
             "A load or scenario is running. This check injects faults. Wait until it finishes, then run test-dependencies."
         )
@@ -131,6 +136,25 @@ def _prom_sum(query: str) -> float:
     if not result:
         return 0.0
     return sum(float(row["value"][1]) for row in result)
+
+
+def _gauge(query: str) -> float | None:
+    payload = _get_json(f"{PROM}/api/v1/query", {"query": query})
+    result = payload["data"]["result"]
+    if not result:
+        return None
+    return float(result[0]["value"][1])
+
+
+def _wait_for_gauges(expected: dict[str, float]) -> None:
+    deadline = time.time() + SCRAPE_WAIT_S
+    latest: dict[str, float | None] = {}
+    while time.time() < deadline:
+        latest = {query: _gauge(query) for query in expected}
+        if all(latest[query] == value for query, value in expected.items()):
+            return
+        time.sleep(1)
+    pytest.fail(f"gauges did not reach {expected} within {SCRAPE_WAIT_S}s (latest {latest})")
 
 
 def _wait_for_increase(query: str, before: float, minimum: float) -> float:
@@ -191,6 +215,52 @@ def test_dependency_wiring() -> None:
         samples = payload["data"]["result"]
         assert samples, "Prometheus has no demo_fault_active series for db_scan"
         assert float(samples[0]["value"][1]) == 0.0
+    finally:
+        try:
+            set_fault("reset")
+        except SystemExit:
+            pass
+
+
+def test_lesson2_breaker_fails_fast() -> None:
+    """A database error fails every item call, retries stay bounded, and the breaker returns 503 quickly."""
+    _require_dependency_stack()
+    _refuse_if_lesson_running()
+    try:
+        _fault("reset")
+
+        state = _fault("db_errors", "1")
+        assert state["db_error_rate"] == 1
+        assert state["breaker"] is False
+        code, elapsed = _get("/api/items", timeout=5)
+        assert code == 502, f"db_errors 1 did not fail /api/items (got {code})"
+        assert 0.03 <= elapsed < 0.4, f"one failed database call took {elapsed:.3f}s"
+
+        state = _fault("retries", "2")
+        assert state["retries"] == 2
+        code, retried = _get("/api/items", timeout=5)
+        assert code == 502, f"retries did not surface the database error (got {code})"
+        assert 0.15 <= retried < 1.5, f"two extra attempts took {retried:.3f}s"
+
+        state = _fault("breaker", "on")
+        assert state["breaker"] is True
+        _wait_for_gauges({FAULT_DB_ERRORS: 1.0, FAULT_BREAKER: 1.0})
+
+        calls = [_get("/api/items", timeout=2) for _ in range(5)]
+        fast = [elapsed for code, elapsed in calls if code == 503 and elapsed < 0.2]
+        assert len(fast) >= 4, f"breaker did not fail fast (calls {calls})"
+        assert max(fast) < retried, f"breaker calls were not faster than the retried call ({calls}, retried {retried:.3f}s)"
+        assert all(code in {502, 503} and elapsed < 0.5 for code, elapsed in calls), calls
+
+        code, elapsed = _get("/api/work", timeout=5)
+        assert code == 200, f"breaker affected /api/work (got {code})"
+        assert elapsed < 1.0, f"/api/work took {elapsed:.3f}s with the breaker on"
+
+        state = _fault("reset")
+        assert state["db_error_rate"] == 0
+        assert state["retries"] == 0
+        assert state["breaker"] is False
+        _wait_for_gauges({FAULT_DB_ERRORS: 0.0, FAULT_BREAKER: 0.0})
     finally:
         try:
             set_fault("reset")

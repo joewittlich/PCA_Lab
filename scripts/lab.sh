@@ -67,8 +67,8 @@ Load & faults
   load-bg [dur] [rps] same, detached (stop with: lab.sh load-stop)
   load-stop          stop background k6
   fault <kind> [v]   latency <ms> | cpu on|off | errors <rate> | retries <n> | client_retries <n> | downstream <ms> | timeout <ms> | leak <mb> | leak_release | reset | status
-                     db_scan <rows> | db_lock on|off | external_latency <ms> | external_errors <rate> | breaker on|off
-  scenario [args]    scripted faults. Default ~28 min. --profile long is module 1 lesson 2 (docs/modules/01-one-service/). --profile dependencies is module 2 lesson 1 (docs/modules/02-dependencies/)
+                     db_scan <rows> | db_lock on|off | db_errors <rate> | external_latency <ms> | external_errors <rate> | breaker on|off
+  scenario [args]    scripted faults. Default ~28 min. --profile long is module 1 lesson 2 (docs/modules/01-one-service/). --profile dependencies is module 2 lesson 1. --profile dependencies-long is module 2 lesson 2 (docs/modules/02-dependencies/)
 Analysis
   analyze [args]     run the full PCA analysis (CLI), plots in reports/   e.g. analyze --run latest
   synthetic          same, on synthetic data (no Docker needed)
@@ -76,7 +76,7 @@ Analysis
   exporter           publish live anomaly score on :9105 (see README Next steps)
   test               run the offline Python tests (no Docker needed)
   test-short         live 5-minute session; writes reports/short-run/ (stack must be up)
-  test-dependencies  live module 2 wiring check, under a minute (up-dependencies must be up; not during a lesson)
+  test-dependencies  live module 2 check, under a minute: wiring plus the lesson 2 breaker (stack must be up; not during a lesson)
 USAGE
 }
 

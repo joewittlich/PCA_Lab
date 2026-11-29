@@ -19,6 +19,7 @@ FAULT_COLORS = {
     "fault_leak": "tab:gray",
     "fault_db_scan": "tab:blue",
     "fault_db_lock": "tab:olive",
+    "fault_db_errors": "crimson",
     "fault_external_latency": "tab:cyan",
     "fault_external_errors": "tab:pink",
     "fault_breaker": "tab:green",
