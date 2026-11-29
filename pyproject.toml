@@ -49,5 +49,5 @@ testpaths = ["tests"]
 addopts = "-m 'not short_run and not dependencies_smoke'"
 markers = [
     "short_run: live five-minute lab session; writes reports/short-run/",
-    "dependencies_smoke: live module 2 wiring check; needs the dependency stack and injects faults",
+    "dependencies_smoke: live module 2 check; needs the dependency stack and injects faults",
 ]

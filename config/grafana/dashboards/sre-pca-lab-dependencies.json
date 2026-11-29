@@ -253,6 +253,10 @@
             "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
           },
           {
+            "matcher": { "id": "byName", "options": "db_errors" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } }]
+          },
+          {
             "matcher": { "id": "byName", "options": "external_latency" },
             "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }]
           },
