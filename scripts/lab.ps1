@@ -74,11 +74,12 @@ Stack:    up | up-dependencies | down | down-dependencies | nuke | status | logs
 Load:     load [dur] [rps] | load-bg [dur] [rps] | load-stop
 Faults:   fault latency <ms> | fault cpu on|off | fault errors <rate> | fault retries <n> | fault reset | fault status
           fault client_retries <n> | fault downstream <ms> | fault timeout <ms> | fault leak <mb> | fault leak_release
-          fault db_scan <rows> | fault db_lock on|off | fault external_latency <ms> | fault external_errors <rate> | fault breaker on|off
-          scenario [--baseline-min 5 --fault-min 2 --gap-min 2 | --profile long | --profile dependencies]
+          fault db_scan <rows> | fault db_lock on|off | fault db_errors <rate> | fault external_latency <ms> | fault external_errors <rate> | fault breaker on|off
+          scenario [--baseline-min 5 --fault-min 2 --gap-min 2 | --profile long | --profile dependencies | --profile dependencies-long]
           --profile long is module 1 lesson 2 (docs/modules/01-one-service/)
-          --profile dependencies is module 2 lesson 1 (docs/modules/02-dependencies/)
+          --profile dependencies is module 2 lesson 1. --profile dependencies-long is module 2 lesson 2 (docs/modules/02-dependencies/)
 Analysis: analyze [--run latest | --minutes 40 ...] | synthetic | notebook | exporter | test | test-short | test-dependencies
+          test-dependencies checks lesson 1 wiring and the lesson 2 breaker. The stack must be up, and a lesson must not be running.
 "@
 }
 

@@ -1,6 +1,6 @@
 # Thin wrapper around scripts/lab.sh (macOS/Linux/WSL). Windows PowerShell: use scripts\lab.ps1.
 LAB := ./scripts/lab.sh
-.PHONY: help bootstrap up up-dependencies down down-dependencies nuke status load load-bg load-stop scenario scenario-long scenario-dependencies analyze synthetic notebook exporter test test-short test-dependencies \
+.PHONY: help bootstrap up up-dependencies down down-dependencies nuke status load load-bg load-stop scenario scenario-long scenario-dependencies scenario-dependencies-long analyze synthetic notebook exporter test test-short test-dependencies \
         fault-latency fault-cpu fault-errors fault-reset
 DUR ?= 10m
 RPS ?= 20
@@ -19,6 +19,7 @@ load-stop:     ; @$(LAB) load-stop
 scenario:      ; @$(LAB) scenario
 scenario-long: ; @$(LAB) scenario --profile long
 scenario-dependencies: ; @$(LAB) scenario --profile dependencies
+scenario-dependencies-long: ; @$(LAB) scenario --profile dependencies-long
 analyze:       ; @$(LAB) analyze
 synthetic:     ; @$(LAB) synthetic
 notebook:      ; @$(LAB) notebook

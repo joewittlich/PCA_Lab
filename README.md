@@ -123,7 +123,7 @@ Two lessons, one stack. The module page is [docs/modules/01-one-service/README.m
 
 ## Module 2: dependencies
 
-Lesson 1 adds a database and a black box. The page is [docs/modules/02-dependencies/README.md](docs/modules/02-dependencies/README.md). Bring the module 1 stack down before the first command. Lesson 2, the wave and the breaker, comes after this lesson has been run.
+Lesson 1 adds a database and a black box. Lesson 2, on that same stack, is a retry wave and then a breaker. The page is [docs/modules/02-dependencies/README.md](docs/modules/02-dependencies/README.md). Bring the module 1 stack down before the first command. Run `up-dependencies` again before lesson 2 so the new fault path is in the image.
 
 | Lesson 1 | macOS / Linux | Windows PowerShell |
 |---|---|---|
@@ -134,11 +134,19 @@ Lesson 1 adds a database and a black box. The page is [docs/modules/02-dependenc
 | App plus dependency series | `./scripts/lab.sh analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-short` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-short` |
 | Stop this stack | `./scripts/lab.sh down-dependencies` | `.\scripts\lab.ps1 down-dependencies` |
 
+| Lesson 2 | macOS / Linux | Windows PowerShell |
+|---|---|---|
+| Load, then leave it | `./scripts/lab.sh load-bg 2h30m 20` | `.\scripts\lab.ps1 load-bg 2h30m 20` |
+| Scenario | `./scripts/lab.sh scenario --profile dependencies-long` | `.\scripts\lab.ps1 scenario --profile dependencies-long` |
+| App series only | `./scripts/lab.sh analyze --source prometheus --run latest --features app --reports-dir reports/module2-long-app` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features app --reports-dir reports/module2-long-app` |
+| App plus dependency series | `./scripts/lab.sh analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-long` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-long` |
+| Stop the load | `./scripts/lab.sh load-stop` | `.\scripts\lab.ps1 load-stop` |
+
 The first `up` downloads about 1.5 GB of images and builds the app, so it takes a few minutes. `status` should then show
 every Prometheus target as `up`. `load` records `reports/runs/<run_id>.json`, and the scenario completes that file.
 `./scripts/lab.sh test-short` (PowerShell: `.\scripts\lab.ps1 test-short`) runs a live five-minute check of the same path
 and writes `reports/short-run/`. The stack must already be up. Ordinary `test` stays offline and skips it.
-`test-dependencies` checks the module 2 wiring in under a minute. The dependency stack must already be up, and a lesson must not be running.
+`test-dependencies` checks the module 2 wiring and the lesson 2 breaker in under a minute. The dependency stack must already be up, and a lesson must not be running.
 
 ### URLs and ports
 
@@ -230,7 +238,7 @@ To check notebook execution from a terminal, run `uv run pytest -q tests/test_no
 On Windows, this test uses a dedicated event loop to read messages from the Jupyter kernel.
 
 **No Docker yet?** Run `./scripts/lab.sh synthetic` (or `uv run sre-pca --source synthetic`) and `./scripts/lab.sh test`.
-The synthetic command analyzes generated data. The default tests are offline and also cover the exporter, detector comparison, and lesson translation tool. `test-short` is the live five-minute session and needs the stack. `test-dependencies` is the live module 2 wiring check and needs the dependency stack.
+The synthetic command analyzes generated data. The default tests are offline and also cover the exporter, detector comparison, and lesson translation tool. `test-short` is the live five-minute session and needs the stack. `test-dependencies` is the live module 2 check, including the lesson 2 breaker, and needs the dependency stack.
 
 ### Optional experiment: ordinary CPU at unusually low traffic
 
@@ -345,7 +353,7 @@ config/otel/             OpenTelemetry Collector config
 config/prometheus/       scrape config
 config/grafana/          provisioned datasource + dashboard
 docs/modules/01-one-service/  module 1: lesson 1 single faults, lesson 2 combined faults
-docs/modules/02-dependencies/ module 2 lesson 1: database and black-box faults
+docs/modules/02-dependencies/ module 2: where the cause sits, then the retry wave and the breaker
 services/db/             module 2 database mock, started only by up-dependencies
 services/external/       module 2 black box, started only by up-dependencies
 docs/first-on-call/      offline reading of the same method, facilitator guide, and recorded evidence
@@ -359,7 +367,7 @@ scripts/                 bootstrap.ps1 / bootstrap.sh, lab.ps1 / lab.sh
 tests/                   pytest. The default run is offline: PCA math, notebook execution,
                          exporter freshness, benchmark, lesson localization, prediction exercises.
                          `test-short` is a live 5-minute session that writes `reports/short-run/`
-                         (stack must already be up). `test-dependencies` checks module 2 wiring
+                         (stack must already be up). `test-dependencies` checks module 2 wiring and the lesson 2 breaker
                          in under a minute (dependency stack must already be up)
 reports/                 analysis outputs, gitignored except .gitkeep: plots, scores.csv, summary.json
 reports/runs/            one JSON manifest per load/scenario (`latest` names the newest)

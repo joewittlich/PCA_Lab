@@ -18,9 +18,10 @@ Fault toggles (HTTP):
   POST /fault/leak?release=true     -> free the held memory
   POST /fault/db-scan?rows=100000   -> full scan on the module 2 database (0 = off)
   POST /fault/db-lock?on=true       -> hold database pool slots so callers queue
+  POST /fault/db-errors?rate=0.8    -> fail this fraction of database queries, and slow all of them
   POST /fault/external-latency?ms=400 -> delay the module 2 black box
   POST /fault/external-errors?rate=0.4 -> fail a fraction of black-box calls
-  POST /fault/breaker?on=true       -> record the breaker flag (lesson 2 applies it)
+  POST /fault/breaker?on=true       -> fail /api/items fast; a bulkhead caps the occasional trial call
   POST /fault/reset                 -> clear every fault except held leak memory
 
 Env defaults: FAULT_LATENCY_MS, FAULT_CPU (true/false), FAULT_ERROR_RATE, BASE_ERROR_RATE (background flake rate, default 0.002).
@@ -58,7 +59,15 @@ DEPENDENCY_MODE = bool(DB_URL or EXTERNAL_URL)
 
 
 RETRY_BACKOFF_S = 0.25
+# Database retries are a different path. They apply only when DB_URL is set and retries > 0.
+# The wait is a short random gap, not RETRY_BACKOFF_S.
+DB_RETRY_JITTER_S = (0.05, 0.20)
+BULKHEAD_SLOTS = 2
+BREAKER_PROBE_S = 2.0
 _LEAK_CHUNK = 1024 * 1024
+_BULKHEAD = threading.BoundedSemaphore(BULKHEAD_SLOTS)
+_probe_lock = threading.Lock()
+_next_probe_at = 0.0
 
 
 # --------------------------------------------------------------------------- fault state
@@ -75,6 +84,7 @@ class FaultState:
         self.leak_active = False
         self.db_scan_rows = 0.0
         self.db_lock = False
+        self.db_error_rate = 0.0
         self.external_latency_ms = 0.0
         self.external_error_rate = 0.0
         self.breaker = False
@@ -134,6 +144,7 @@ class FaultState:
             "leak_active": self.leak_active,
             "db_scan_rows": self.db_scan_rows,
             "db_lock": self.db_lock,
+            "db_error_rate": self.db_error_rate,
             "external_latency_ms": self.external_latency_ms,
             "external_error_rate": self.external_error_rate,
             "breaker": self.breaker,
@@ -192,6 +203,7 @@ def _publish_fault_gauges() -> None:
         active.update({
             "db_scan": s["db_scan_rows"] > 0,
             "db_lock": s["db_lock"],
+            "db_errors": s["db_error_rate"] > 0,
             "external_latency": s["external_latency_ms"] > 0,
             "external_errors": s["external_error_rate"] > 0,
             "breaker": s["breaker"],
@@ -199,6 +211,7 @@ def _publish_fault_gauges() -> None:
         values.update({
             "db_scan": s["db_scan_rows"],
             "db_lock": 1 if s["db_lock"] else 0,
+            "db_errors": s["db_error_rate"],
             "external_latency": s["external_latency_ms"],
             "external_errors": s["external_error_rate"],
             "breaker": 1 if s["breaker"] else 0,
@@ -339,14 +352,48 @@ def _apply_faults() -> None:
             time.sleep(RETRY_BACKOFF_S)
 
 
+def _reserve_breaker_probe() -> bool:
+    """Let one database trial through every BREAKER_PROBE_S. The chapter clock does not wait on it."""
+    global _next_probe_at
+    now = time.monotonic()
+    with _probe_lock:
+        if now < _next_probe_at:
+            return False
+        _next_probe_at = now + BREAKER_PROBE_S
+        return True
+
+
+def _query_database(breaker: bool, retries: int) -> None:
+    """Call the database. An open breaker returns 503 without waiting. Retries jitter; they do not use the fixed backoff."""
+    if breaker:
+        if not _reserve_breaker_probe():
+            raise HTTPException(status_code=503, detail="breaker open")
+        if not _BULKHEAD.acquire(blocking=False):
+            raise HTTPException(status_code=503, detail="bulkhead full")
+        try:
+            code, _elapsed = _call_service(f"{DB_URL}/query", timeout=10)
+        finally:
+            _BULKHEAD.release()
+        if code >= 500:
+            raise HTTPException(status_code=502, detail="db call failed")
+        return
+    attempts = 1 + max(0, retries)
+    for attempt in range(attempts):
+        code, _elapsed = _call_service(f"{DB_URL}/query", timeout=10)
+        if code < 500:
+            return
+        if attempt + 1 == attempts:
+            raise HTTPException(status_code=502, detail="db call failed")
+        time.sleep(random.uniform(*DB_RETRY_JITTER_S))
+
+
 # Plain `def` handlers run in FastAPI's threadpool, so time.sleep / CPU work do not block the loop.
 @app.get("/api/items")
 def list_items():
     _apply_faults()
     if DB_URL:
-        code, _elapsed = _call_service(f"{DB_URL}/query", timeout=10)
-        if code >= 500:
-            raise HTTPException(status_code=502, detail="db call failed")
+        state = faults.snapshot()
+        _query_database(breaker=bool(state["breaker"]), retries=int(state["retries"]))
     else:
         time.sleep(random.uniform(0.005, 0.02))  # pretend DB call
     return {"items": [{"id": i, "name": f"item-{i}"} for i in range(10)]}
@@ -467,6 +514,16 @@ async def set_db_scan(rows: float = 100000):
     return faults.snapshot()
 
 
+@app.post("/fault/db-errors")
+async def set_db_errors(rate: float = 0.8):
+    rate = min(1.0, max(0.0, rate))
+    await _forward_async(DB_URL, "/fault/errors", rate=rate)
+    faults.db_error_rate = rate
+    _publish_fault_gauges()
+    log.info("fault db_error_rate=%s", faults.db_error_rate)
+    return faults.snapshot()
+
+
 @app.post("/fault/db-lock")
 async def set_db_lock(on: bool = True):
     await _forward_async(DB_URL, "/fault/lock", on=str(on).lower())
@@ -498,7 +555,7 @@ async def set_external_errors(rate: float = 0.4):
 
 @app.post("/fault/breaker")
 async def set_breaker(on: bool = True):
-    """Record the flag. Lesson 2 is what makes an open breaker fail fast."""
+    """Arm fail-fast on /api/items. The bulkhead only limits the occasional trial call."""
     faults.breaker = on
     _publish_fault_gauges()
     log.info("fault breaker=%s", faults.breaker)
@@ -515,6 +572,7 @@ async def reset():
     faults.timeout_ms = 0.0
     faults.db_scan_rows = 0
     faults.db_lock = False
+    faults.db_error_rate = 0.0
     faults.external_latency_ms = 0
     faults.external_error_rate = 0
     faults.breaker = False

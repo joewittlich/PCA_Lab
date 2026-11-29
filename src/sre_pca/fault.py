@@ -12,9 +12,10 @@
   uv run sre-fault leak_release    # free the held memory
   uv run sre-fault db_scan 100000  # module 2 database full scan (0 = off)
   uv run sre-fault db_lock on
+  uv run sre-fault db_errors 0.8   # fraction of database queries that fail (0 = off)
   uv run sre-fault external_latency 400
   uv run sre-fault external_errors 0.4
-  uv run sre-fault breaker on      # recorded now; lesson 2 makes it fail fast
+  uv run sre-fault breaker on      # /api/items fails fast; a bulkhead caps the trial call
   uv run sre-fault reset           # clears every fault except held leak memory
 """
 
@@ -75,6 +76,8 @@ def describe_fault(kind: str, value: str | None = None) -> tuple[str, str, dict]
         return "POST", "/fault/db-scan", {"rows": float(value if value is not None else 100000)}
     if kind == "db_lock":
         return "POST", "/fault/db-lock", {"on": _on(value)}
+    if kind == "db_errors":
+        return "POST", "/fault/db-errors", {"rate": float(value if value is not None else 0.8)}
     if kind == "external_latency":
         return "POST", "/fault/external-latency", {"ms": float(value if value is not None else 400)}
     if kind == "external_errors":
@@ -84,7 +87,7 @@ def describe_fault(kind: str, value: str | None = None) -> tuple[str, str, dict]
     raise SystemExit(
         f"unknown fault {kind!r}; use status|reset|latency|cpu|errors|retries|"
         "client_retries|downstream|timeout|leak|leak_release|"
-        "db_scan|db_lock|external_latency|external_errors|breaker"
+        "db_scan|db_lock|db_errors|external_latency|external_errors|breaker"
     )
 
 
