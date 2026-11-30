@@ -23,6 +23,15 @@ def _clock(start):
     return now, sleep
 
 
+def test_clock_reads_local_and_keeps_utc_ids():
+    assert runs.parse_time("2026-11-29T02:40:00Z") == datetime(2026, 11, 29, 2, 40, tzinfo=timezone.utc)
+    local = datetime(2026, 11, 28, 20, 40)
+    assert runs.parse_time("2026-11-28T20:40:00") == local.astimezone(timezone.utc)
+    stamp = datetime(2026, 11, 29, 2, 40, tzinfo=timezone.utc)
+    assert runs.local_iso(stamp) == stamp.astimezone().isoformat(timespec="seconds")
+    assert runs.run_id_from(stamp) == "20261129T024000Z"
+
+
 def test_duration_and_load_manifest(tmp_path):
     assert runs.parse_duration("40m") == timedelta(minutes=40)
     assert runs.parse_duration("1h30m") == timedelta(minutes=90)

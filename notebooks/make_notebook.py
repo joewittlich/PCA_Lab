@@ -71,7 +71,7 @@ raw.tail()"""),
 If you enable seasonality removal here, the estimate uses the full window. Use it to explore a completed
 run. To evaluate an online detector, use preprocessing that only depends on observations available at the time.
 
-**First pass.** After drawing the plot below, write down the printed source and one UTC time window.
+**First pass.** After drawing the plot below, write down the printed source and one local time window.
 Record one reading with its units and describe what changed. If you removed seasonality, the plot shows
 adjusted values. Look up the original reading in `raw` at the same time. Write an initial explanation
 or a question. You can start with “I don’t know yet.” Keep this data in the notebook while you score it."""),
@@ -107,7 +107,9 @@ for name, item in frames.items():
     )
 base = fits[primary]["base"]
 model = fits[primary]["model"]
-print(f"primary {primary}: {df.index[base][0]} -> {df.index[base][-1]} UTC")
+start = df.index[base][0].to_pydatetime().astimezone()
+end = df.index[base][-1].to_pydatetime().astimezone()
+print(f"primary {primary}: {start:%Y-%m-%d %H:%M:%S} -> {end:%Y-%m-%d %H:%M:%S}")
 pd.DataFrame({"mu": model.mu, "sigma": model.sigma}).round(4)"""),
     md("""## 5. Read the scree plot and loadings
 
@@ -171,7 +173,7 @@ core.evaluate(scores, faults, base, run_end=fits[primary]["run_end"])"""),
 scores.loc[scores.anomaly, "top_contributor"].value_counts()"""),
     md("""## 8. Return to your observation and try the inverse transform
 
-**Second pass.** Use the same source, UTC window, and metric you noted in step 3. Compare the scored
+**Second pass.** Use the same source, local time window, and metric you noted in step 3. Compare the scored
 rows in that window with the earlier plot and your original reading. Revise your explanation. Name the raw reading that supports
 it, what the score adds, and what you still need to check about users.
 

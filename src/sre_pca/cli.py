@@ -50,8 +50,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="lookback from --end (default: now) when --run and --start are omitted")
     p.add_argument("--run", default=None, help="run manifest path, run id, or 'latest'")
     p.add_argument("--runs-dir", default=str(runs.RUNS_DIR), help="directory used by --run latest and bare run ids")
-    p.add_argument("--start", default=None, help="query window start, UTC ISO-8601 (overrides --run and --minutes)")
-    p.add_argument("--end", default=None, help="query window end, UTC ISO-8601 (default: now)")
+    p.add_argument("--start", default=None, help="query window start, local ISO-8601 (overrides --run and --minutes)")
+    p.add_argument("--end", default=None, help="query window end, local ISO-8601 (default: now)")
     p.add_argument("--pad-minutes", type=float, default=2.0, help="minutes added on each side of a --run window")
     p.add_argument("--step", default="15s")
     p.add_argument("--baseline-minutes", type=float, default=None,
@@ -107,9 +107,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\nsource={used} rows={len(df)} descriptors={len(model.columns)} baseline_rows={int(base.sum())}")
     if manifest is not None:
         print(f"run_id={manifest['run_id']}")
-    print(f"query: {runs.iso(query_start.to_pydatetime())} -> {runs.iso(query_end.to_pydatetime())} (UTC)")
-    print(f"span: {df.index[0]} -> {df.index[-1]} (UTC)")
-    print(f"baseline_rule={rule} baseline: {trained_start} -> {trained_end}")
+    print(f"query: {runs.local_iso(query_start.to_pydatetime())} -> {runs.local_iso(query_end.to_pydatetime())}")
+    print(f"span: {runs.local_iso(df.index[0].to_pydatetime())} -> {runs.local_iso(df.index[-1].to_pydatetime())}")
+    baseline_text = "n/a"
+    if trained_start and trained_end:
+        baseline_text = f"{runs.local_iso(runs.parse_time(trained_start))} -> {runs.local_iso(runs.parse_time(trained_end))}"
+    print(f"baseline_rule={rule} baseline: {baseline_text}")
     print("explained variance ratio:", np.round(model.explained, 3).tolist())
     print(f"kept k={model.k} PCs (cumulative {model.explained[: model.k].sum():.1%}); "
           f"threshold (q{a.quantile}) = {model.threshold:.3f}")

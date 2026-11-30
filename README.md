@@ -205,7 +205,7 @@ and to keep fault samples out of the baseline.
 ```
 `--run latest` reads the newest manifest. `--run <run_id>` or a path to the JSON file selects one run. The query starts two minutes before the load start (or the scenario start, when no load time was recorded) and ends two minutes after the scenario end. Training uses the loaded stretch up to two minutes before the first fault, so the quiet period before k6 and the `rate()[1m]` ramp stay out of the fit. That interval has to leave at least 20 samples, about seven minutes of loaded time before the first fault at a 15-second step. Otherwise the summary's `baseline_rule` is `first_fraction` (the first 40% of the pulled window). Samples after `scenario.end` are scored as `after_run` and stay out of the held-out normal row.
 
-`--minutes 30` is still a lookback from the moment you run the command. It does not remember when the scenario happened. `--start` and `--end` take an explicit UTC window and override both `--run` and `--minutes`.
+`--minutes 30` is still a lookback from the moment you run the command. It does not remember when the scenario happened. `--start` and `--end` take a local time and override both `--run` and `--minutes`. A time with no offset uses this computer's clock. A trailing `Z` or an explicit offset is that exact instant.
 
 This writes plots and data to `reports/`: `pca_scree_scatter.png`, `recon_error.png`, `raw_metrics.png`, `scores.csv` and `summary.json`. The summary includes `run_id`, the query window, the data span, `baseline_start` / `baseline_end` / `baseline_rule`, and `fault_intervals`. When the manifest recorded chapters, the summary also lists each chapter's flagged fraction, time to the first flag, and contributors in the order they appeared.
 Useful flags:
@@ -213,7 +213,7 @@ Useful flags:
 | Flag | Meaning |
 |---|---|
 | `--run latest` / `--run <id>` | Analyze the window stored in `reports/runs/<id>.json` |
-| `--start` / `--end` | Explicit UTC ISO-8601 window. Overrides `--run` and `--minutes` |
+| `--start` / `--end` | Local ISO-8601 window. A time with no offset uses this computer's clock. Overrides `--run` and `--minutes` |
 | `--minutes N` | Lookback from `--end` (default: now) when `--run` and `--start` are omitted |
 | `--source auto\|prometheus\|synthetic` | `auto` uses synthetic data if Prometheus is unreachable or has fewer than 20 rows with any metric value. Check `source` in `summary.json`. |
 | `--baseline-minutes N` | Fit on the first N minutes of the pulled window. Overrides the manifest baseline. With a manifest, the default is the loaded stretch up to two minutes before the first fault. Otherwise the lab leaves eight samples between training and the first labeled fault. If that leaves fewer than 20 rows, or there is no labeled fault, the default uses the first 40% of the series (at least 20 rows if available). It then excludes labeled fault rows. |

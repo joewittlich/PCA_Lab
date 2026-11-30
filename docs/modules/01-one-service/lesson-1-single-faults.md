@@ -85,7 +85,7 @@ Each toggle is published as `demo_fault_active` and appended to the run manifest
 
 ## 5. Analyze the recorded run
 
-While the scenario runs, look at request rate, latency, errors, and CPU in Grafana. Compare the healthy stretch with one fault or recovery period. Record the UTC time window and one raw measurement with its units. Describe what changed. Keep the run ID printed by the scenario with your notes.
+While the scenario runs, look at request rate, latency, errors, and CPU in Grafana. Compare the healthy stretch with one fault or recovery period. Record the local time window and one raw measurement with its units. Describe what changed. Keep the run ID printed by the scenario with your notes.
 
 Still in **terminal 2**, when you see `scenario done`, run the command it prints. That command names the run id. The same window is also:
 
@@ -149,7 +149,7 @@ To browse the numbers in the lesson page, open `docs/first-on-call/en-US/index.h
 
 ### Second pass: revisit and explain
 
-Reopen the original report and find the same UTC window and raw measurement. Use `scores.csv` to find the nearest sample. Compare the feature with the largest residual to a measurement of user impact, such as the fraction of requests that finish successfully.
+Reopen the original report and find the same local window and raw measurement. Use `scores.csv` to find the nearest sample. Compare the feature with the largest residual to a measurement of user impact, such as the fraction of requests that finish successfully.
 
 Revise your first sentence. What does the PCA score add to the raw reading? Which measurement supports your explanation? If the score stayed high after the label cleared, check how far the metric query looks back. Give a teammate your revised observation, one uncertainty, and a named next check. On your own, write the handoff and read it as the person receiving it.
 

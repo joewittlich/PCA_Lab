@@ -62,7 +62,7 @@ The opening three faults are the same knobs as the first session, held a little 
 
 ## 4. First pass: observe and ask
 
-Choose one question and a UTC window in Grafana. RSS is resident memory, or memory the process currently occupies. In-flight requests are requests the app is still handling.
+Choose one question and a local time window in Grafana. RSS is resident memory, or memory the process currently occupies. In-flight requests are requests the app is still handling.
 
 | Chapter | Question to investigate |
 |---|---|
@@ -80,7 +80,7 @@ Record the run ID, window, and a raw measurement with units. Describe what chang
 .\scripts\lab.ps1 analyze --source prometheus --run RUN_ID --reports-dir reports/long-run
 ```
 
-Open `reports/long-run/recon_error.png`. Find the same UTC window and record what the score did.
+Open `reports/long-run/recon_error.png`. Find the same local window and record what the score did.
 
 ### Choose help for your question
 
@@ -101,7 +101,7 @@ Docker Desktop's `node_mem_used_frac` and `node_cpu_busy` can change with activi
 
 ## 5. Second pass: revisit and explain
 
-Return to the same run ID, UTC window, and raw measurement. Use the original chart and score to revise your first explanation. Say which reading supports the revision, what the score adds, and what remains uncertain.
+Return to the same run ID, local window, and raw measurement. Use the original chart and score to revise your first explanation. Say which reading supports the revision, what the score adds, and what remains uncertain.
 
 ### Compare analyses with and without seasonality removal
 
