@@ -2,9 +2,9 @@
   "uid": "sre-pca-lab-dependencies",
   "title": "SRE PCA Lab - Dependencies",
   "tags": ["sre", "pca", "module-2"],
-  "timezone": "browser",
+  "timezone": "utc",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 4,
   "refresh": "10s",
   "time": { "from": "now-1h", "to": "now" },
   "panels": [
@@ -18,8 +18,19 @@
         "defaults": { "unit": "reqps", "custom": { "lineWidth": 1, "fillOpacity": 10 } },
         "overrides": [
           {
+            "matcher": { "id": "byName", "options": "/api/items" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "/api/work" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
+          },
+          {
             "matcher": { "id": "byName", "options": "all" },
-            "properties": [{ "id": "custom.lineWidth", "value": 2 }]
+            "properties": [
+              { "id": "custom.lineWidth", "value": 2 },
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "text" } }
+            ]
           },
           {
             "matcher": { "id": "byName", "options": "2xx" },
@@ -35,12 +46,18 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "refId": "A",
+          "expr": "sum by (endpoint) (rate(http_requests_total{job=\"demo-app\",endpoint=~\"/api/items|/api/work\"}[1m]))",
+          "legendFormat": "{{endpoint}}"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "refId": "B",
           "expr": "sum(rate(http_requests_total{job=\"demo-app\"}[1m]))",
           "legendFormat": "all"
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "refId": "B",
+          "refId": "C",
           "expr": "sum(rate(http_requests_total{job=\"demo-app\",status=~\"2..\"}[1m]))",
           "legendFormat": "2xx"
         }
@@ -53,8 +70,13 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
       "fieldConfig": {
-        "defaults": { "unit": "percentunit", "custom": { "lineWidth": 1, "fillOpacity": 10 } },
-        "overrides": []
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "lineWidth": 1, "fillOpacity": 10 } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "db_errors" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } }]
+          }
+        ]
       },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
       "targets": [
@@ -63,24 +85,41 @@
           "refId": "A",
           "expr": "sum(rate(http_requests_total{job=\"demo-app\",status=~\"5..\"}[1m])) / clamp_min(sum(rate(http_requests_total{job=\"demo-app\"}[1m])), 1e-9)",
           "legendFormat": "5xx ratio"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "refId": "B",
+          "expr": "max(demo_fault_value{job=\"demo-app\",type=\"db_errors\"})",
+          "legendFormat": "db_errors"
         }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Latency quantiles",
+      "title": "App latency p50 and p95",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
       "fieldConfig": {
-        "defaults": { "unit": "s", "custom": { "lineWidth": 1, "fillOpacity": 10 } },
-        "overrides": []
+        "defaults": { "unit": "s", "min": 0, "custom": { "lineWidth": 1, "fillOpacity": 10 } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "app p95" },
+            "properties": [{ "id": "custom.lineWidth", "value": 2 }]
+          }
+        ]
       },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"demo-app\"}[1m])))",
+          "legendFormat": "app p50"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "refId": "B",
           "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"demo-app\"}[1m])))",
           "legendFormat": "app p95"
         }
@@ -177,12 +216,14 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 0, "y": 24, "w": 12, "h": 8 },
       "fieldConfig": {
-        "defaults": { "unit": "s", "custom": { "lineWidth": 1, "fillOpacity": 10 } },
+        "defaults": { "unit": "s", "min": 0, "custom": { "lineWidth": 1, "fillOpacity": 10 } },
         "overrides": [
           {
             "matcher": { "id": "byName", "options": "error ratio" },
             "properties": [
               { "id": "unit", "value": "percentunit" },
+              { "id": "min", "value": 0 },
+              { "id": "max", "value": 1 },
               { "id": "custom.axisPlacement", "value": "right" }
             ]
           }
@@ -207,11 +248,14 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Scrape targets up",
+      "title": "App RSS",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "x": 12, "y": 24, "w": 12, "h": 8 },
       "fieldConfig": {
-        "defaults": { "unit": "short", "min": 0, "max": 1, "custom": { "lineWidth": 1, "fillOpacity": 10 } },
+        "defaults": {
+          "unit": "decmbytes",
+          "custom": { "lineWidth": 1, "fillOpacity": 10, "axisLabel": "MB" }
+        },
         "overrides": []
       },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
@@ -219,8 +263,8 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "refId": "A",
-          "expr": "up",
-          "legendFormat": "{{job}}"
+          "expr": "process_resident_memory_bytes{job=\"demo-app\"} / 1e6",
+          "legendFormat": "app_rss_mb"
         }
       ]
     },
@@ -229,7 +273,7 @@
       "type": "state-timeline",
       "title": "Injected faults",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "gridPos": { "x": 0, "y": 32, "w": 24, "h": 10 },
+      "gridPos": { "x": 0, "y": 32, "w": 24, "h": 8 },
       "fieldConfig": {
         "defaults": {
           "custom": { "lineWidth": 0, "fillOpacity": 80, "spanNulls": false },
@@ -245,24 +289,16 @@
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "db_scan" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }]
-          },
-          {
-            "matcher": { "id": "byName", "options": "db_lock" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
-          },
-          {
             "matcher": { "id": "byName", "options": "db_errors" },
             "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } }]
           },
           {
-            "matcher": { "id": "byName", "options": "external_latency" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }]
+            "matcher": { "id": "byName", "options": "retries" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
           },
           {
-            "matcher": { "id": "byName", "options": "external_errors" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+            "matcher": { "id": "byName", "options": "client_retries" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }]
           },
           {
             "matcher": { "id": "byName", "options": "breaker" },
@@ -282,7 +318,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "refId": "A",
-          "expr": "max by (type) (demo_fault_active{job=\"demo-app\"})",
+          "expr": "max by (type) (demo_fault_active{job=\"demo-app\",type=~\"db_errors|retries|client_retries|breaker\"})",
           "legendFormat": "{{type}}"
         }
       ]

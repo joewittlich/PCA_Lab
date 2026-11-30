@@ -11,15 +11,16 @@ Bring the module 1 stack down before the first `up-dependencies`. Leave this sta
 
 You are done with lesson 1 when:
 
+- You can point to a timestamp, a raw measurement with units, and one fact about how the score was calculated.
 - `baseline_rule` is `manifest`.
-- The app fit flags `db-scan`, `db-lock`, and `external`, and its contributors stay inside the original 11.
-- The dependency fit leads with a `db_*` series on the database chapters and an `external_*` series on the black-box chapter.
-- You can say when the named contributor is the dependency series, and when it is the leftover of a pair the baseline learned.
+- You can say when the named contributor is a dependency series and when it is the leftover of a pair the baseline learned.
 
-On run `20261128T210537Z`, the wider fit named `db_query_p95` on 19 `db-scan` samples and `external_lat_p95` on 19 `external` samples. `db-lock` named `inflight` on 18 samples in both fits, because lock wait and pool use moved with in-flight. Open that run in the starter notebook with `RUN_ID` set and `FEATURES = "both"`.
+One finished run is written up in the lesson, behind the second pass. Open it after your own first explanation. On that run the lock chapter named `inflight` in both fits.
 
 You are done with lesson 2 when:
 
+- You can point to a timestamp in `retry-wave` and one in `breaker`, each with a raw measurement and units.
 - `baseline_rule` is `manifest`.
-- On `retry-wave`, error ratio and latency rise and then fall, and a `db_*` series moves with them.
-- On `breaker`, you have compared in-flight, latency, and the error ratio with the module 1 long-run plateau. Record those numbers from the live run.
+- You have set in-flight, latency, and the error ratio on `breaker` next to the module 1 long-run plateau, and said what the score adds.
+
+One finished run is written up in the lesson, behind the second pass. Open it after your own first explanation. On that run `breaker` stayed near 69% HTTP 5xx, with mean latency near 2 ms and in-flight near 0. The chapter named `lat_mean` in both fits.
