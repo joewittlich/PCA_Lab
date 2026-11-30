@@ -98,7 +98,7 @@ services:
     image: grafana/k6:0.55.0
     container_name: k6
     profiles: ["load"]
-    command: ["run", "/scripts/load.js"]
+    command: ["run", "${LOAD_SCRIPT:-/scripts/load.js}"]
     environment:
       TARGET: http://demo-app:8000
       LOAD_DURATION: "${LOAD_DURATION:-10m}"

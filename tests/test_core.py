@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from sre_pca import core, synthetic
 
@@ -55,6 +56,46 @@ def test_short_manifest_baseline_falls_back():
     mask = core.choose_baseline(df, faults, baseline_start=index[0], baseline_end=index[4])
     assert mask.attrs["baseline_rule"] == "first_fraction"
     assert mask.sum() >= 20
+
+
+def test_train_chapters_keep_named_rows_and_drop_faults():
+    index = pd.date_range("2026-11-27T19:00:00Z", periods=80, freq="15s")
+    df = pd.DataFrame({"a": np.arange(len(index), dtype=float)}, index=index)
+    faults = pd.DataFrame(0, index=index, columns=["fault_errors"])
+    faults.iloc[40, 0] = 1
+    end = (index[-1] + pd.Timedelta(seconds=15)).isoformat()
+    chapters = [
+        {"name": "batch-1", "start": index[0].isoformat(), "end": index[40].isoformat()},
+        {"name": "batch-2", "start": index[40].isoformat(), "end": end},
+        {"name": "tail", "start": None, "end": None},
+    ]
+    mask = core.mask_from_chapters(index, chapters, ["batch-1", "batch-2"])
+    assert int(mask.sum()) == 80
+    chosen = core.choose_baseline(df, faults, baseline_minutes=5, chapter_mask=mask)
+    assert chosen.attrs["baseline_rule"] == "chapters"
+    assert int(chosen.sum()) == 79
+    assert not bool(chosen.iloc[40])
+    short = pd.Series(False, index=index)
+    short.iloc[:10] = True
+    with pytest.raises(ValueError, match="need at least 20"):
+        core.choose_baseline(df, None, chapter_mask=short)
+    with pytest.raises(ValueError, match="unknown chapter 'missing'"):
+        core.mask_from_chapters(index, chapters, ["missing"])
+    with pytest.raises(ValueError, match="not closed"):
+        core.mask_from_chapters(index, [{"name": "batch-1", "start": index[0].isoformat(), "end": None}], ["batch-1"])
+
+
+def test_train_chapters_leave_the_gap_out():
+    index = pd.date_range("2026-11-27T19:00:00Z", periods=80, freq="15s")
+    end = (index[-1] + pd.Timedelta(seconds=15)).isoformat()
+    chapters = [
+        {"name": "batch-1", "start": index[0].isoformat(), "end": index[20].isoformat()},
+        {"name": "between-1", "start": index[20].isoformat(), "end": index[40].isoformat()},
+        {"name": "batch-2", "start": index[40].isoformat(), "end": end},
+    ]
+    mask = core.mask_from_chapters(index, chapters, ["batch-1", "batch-2"])
+    assert int(mask.sum()) == 60
+    assert not bool(mask.iloc[20:40].any())
 
 
 def test_fault_intervals_and_after_run():

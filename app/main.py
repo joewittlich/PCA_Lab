@@ -22,6 +22,8 @@ Fault toggles (HTTP):
   POST /fault/external-latency?ms=400 -> delay the module 2 black box
   POST /fault/external-errors?rate=0.4 -> fail a fraction of black-box calls
   POST /fault/breaker?on=true       -> fail /api/items fast; a bulkhead caps the occasional trial call
+  POST /fault/arrival?scale=4       -> arrival multiplier for the day load (1 = quiet, 4 = busy)
+  POST /fault/batch?on=true         -> a mild background burn for a scheduled job (not the CPU fault)
   POST /fault/reset                 -> clear every fault except held leak memory
 
 Env defaults: FAULT_LATENCY_MS, FAULT_CPU (true/false), FAULT_ERROR_RATE, BASE_ERROR_RATE (background flake rate, default 0.002).
@@ -88,7 +90,11 @@ class FaultState:
         self.external_latency_ms = 0.0
         self.external_error_rate = 0.0
         self.breaker = False
+        self.arrival_scale = 1.0
+        self.batch_on = False
         self._leak_chunks: list[bytearray] = []
+        self._batch_stop = threading.Event()
+        self._batch_thread: threading.Thread | None = None
         self._cpu_stop = threading.Event()
         self._cpu_threads: list[threading.Thread] = []
         if _env_bool("FAULT_CPU"):
@@ -117,6 +123,32 @@ class FaultState:
             for _ in range(20_000):
                 x = (x * 31 + 7) % 1_000_003
             time.sleep(0.0005)
+
+    def set_arrival(self, scale: float) -> None:
+        """Arrival multiplier for the day load. Quiet is 1. Busy is 4. This is not a fault."""
+        with self.lock:
+            self.arrival_scale = min(4.0, max(1.0, float(scale)))
+
+    def set_batch(self, on: bool) -> None:
+        """One mild CPU burn for a scheduled job. It does not set the CPU fault."""
+        with self.lock:
+            if on and not self.batch_on:
+                self._batch_stop.clear()
+                self._batch_thread = threading.Thread(target=self._batch_burn, daemon=True, name="batch-burn")
+                self._batch_thread.start()
+                self.batch_on = True
+            elif not on and self.batch_on:
+                self._batch_stop.set()
+                self.batch_on = False
+
+    def _batch_burn(self) -> None:
+        # One thread and a longer pause than the two-thread CPU fault, so the job
+        # moves CPU without turning the request path into an error storm.
+        x = 0
+        while not self._batch_stop.is_set():
+            for _ in range(20_000):
+                x = (x * 31 + 7) % 1_000_003
+            time.sleep(0.02)
 
     def set_leak(self, mb: float) -> None:
         """Grow held memory up to ``mb``. Zero stops further growth and keeps what is already held."""
@@ -148,6 +180,8 @@ class FaultState:
             "external_latency_ms": self.external_latency_ms,
             "external_error_rate": self.external_error_rate,
             "breaker": self.breaker,
+            "arrival_scale": self.arrival_scale,
+            "batch": self.batch_on,
         }
 
 
@@ -165,6 +199,7 @@ INFLIGHT = Gauge("http_requests_in_flight", "In-flight HTTP requests")
 QUEUE = Gauge("demo_work_queue_depth", "Simulated internal work queue depth")
 FAULT = Gauge("demo_fault_active", "1 if a fault type is currently injected", ["type"])
 FAULT_VALUE = Gauge("demo_fault_value", "Configured fault magnitude", ["type"])
+REGIME = Gauge("demo_regime_value", "Regime control that is not an injected fault", ["type"])
 EXTERNAL_LAT = Histogram(
     "demo_external_request_duration_seconds",
     "Client-side latency of calls to the external service",
@@ -219,6 +254,8 @@ def _publish_fault_gauges() -> None:
     for kind, flag in active.items():
         FAULT.labels(kind).set(1 if flag else 0)
         FAULT_VALUE.labels(kind).set(values[kind])
+    REGIME.labels("arrival").set(s["arrival_scale"])
+    REGIME.labels("batch").set(1 if s["batch"] else 0)
 
 
 _publish_fault_gauges()
@@ -562,6 +599,24 @@ async def set_breaker(on: bool = True):
     return faults.snapshot()
 
 
+@app.post("/fault/arrival")
+async def set_arrival(scale: float = 1):
+    """Set the day-load arrival multiplier. 1 is quiet. This does not publish a fault gauge."""
+    faults.set_arrival(scale)
+    _publish_fault_gauges()
+    log.info("regime arrival_scale=%s", faults.arrival_scale)
+    return faults.snapshot()
+
+
+@app.post("/fault/batch")
+async def set_batch(on: bool = True):
+    """Start or stop the scheduled-job burn. This does not publish a fault gauge."""
+    faults.set_batch(on)
+    _publish_fault_gauges()
+    log.info("regime batch=%s", faults.batch_on)
+    return faults.snapshot()
+
+
 @app.post("/fault/reset")
 async def reset():
     faults.latency_ms = 0
@@ -576,6 +631,8 @@ async def reset():
     faults.external_latency_ms = 0
     faults.external_error_rate = 0
     faults.breaker = False
+    faults.set_arrival(1)
+    faults.set_batch(False)
     faults.set_cpu(False)
     errors: list[str] = []
     for base, path in ((DB_URL, "/fault/reset"), (EXTERNAL_URL, "/fault/reset")):

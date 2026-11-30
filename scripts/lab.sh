@@ -68,7 +68,7 @@ Load & faults
   load-stop          stop background k6
   fault <kind> [v]   latency <ms> | cpu on|off | errors <rate> | retries <n> | client_retries <n> | downstream <ms> | timeout <ms> | leak <mb> | leak_release | reset | status
                      db_scan <rows> | db_lock on|off | db_errors <rate> | external_latency <ms> | external_errors <rate> | breaker on|off
-  scenario [args]    scripted faults. Default ~28 min. --profile long is module 1 lesson 2 (docs/modules/01-one-service/). --profile dependencies is module 2 lesson 1. --profile dependencies-long is module 2 lesson 2 (docs/modules/02-dependencies/)
+  scenario [args]    scripted faults. Default ~28 min. --profile long is module 1 lesson 2 (docs/modules/01-one-service/). --profile dependencies is module 2 lesson 1. --profile dependencies-long is module 2 lesson 2 (docs/modules/02-dependencies/). --profile day is module 3 lesson 1. --profile day-batch is module 3 lesson 2 (docs/modules/03-regimes/). Set LOAD_SCRIPT=/scripts/load-day.js for those two loads.
 Analysis
   analyze [args]     run the full PCA analysis (CLI), plots in reports/   e.g. analyze --run latest
   synthetic          same, on synthetic data (no Docker needed)

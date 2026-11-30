@@ -207,11 +207,15 @@ def begin_scenario(root: Path, now: datetime | None = None) -> dict:
 
 
 def record_event(manifest: dict, event: str, root: Path, now: datetime | None = None) -> dict:
-    """Append an event. The first fault ON sets ``baseline_end``. Done and interrupted set ``scenario.end``."""
+    """Append an event. The first fault ON or regime ON sets ``baseline_end``. Done and interrupted set ``scenario.end``."""
     stamp = iso(now or utcnow())
     manifest.setdefault("events", []).append([stamp, event])
     scenario = manifest.setdefault("scenario", {})
-    if event.startswith("fault ") and event.endswith(" ON") and not scenario.get("baseline_end"):
+    opens_baseline = (
+        (event.startswith("fault ") or event.startswith("regime "))
+        and event.endswith(" ON")
+    )
+    if opens_baseline and not scenario.get("baseline_end"):
         scenario["baseline_end"] = stamp
     if event == "scenario done":
         scenario["end"] = stamp
@@ -261,7 +265,7 @@ def query_window(
 
 
 def baseline_bounds(manifest: dict) -> tuple[datetime, datetime] | None:
-    """Declared training interval: load start (else scenario start) through the first fault ON.
+    """Declared training interval: load start (else scenario start) through the first fault or regime ON.
 
     The caller still drops the last two minutes, so the ``rate()`` ramp stays out of the fit.
     """

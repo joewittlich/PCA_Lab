@@ -174,6 +174,31 @@ def _iso(value: pd.Timestamp) -> str:
     return stamp.isoformat(timespec="seconds")
 
 
+def mask_from_chapters(
+    index: pd.DatetimeIndex,
+    chapters: list[dict],
+    names: list[str],
+) -> pd.Series:
+    """Union of closed chapter intervals named in ``names``. Unknown or open names raise."""
+    if not names:
+        raise ValueError("train chapters is empty")
+    known = [chapter.get("name") for chapter in chapters]
+    missing = [name for name in names if name not in known]
+    if missing:
+        listed = ", ".join(str(name) for name in known) or "(none)"
+        raise ValueError(f"unknown chapter {missing[0]!r}. Chapters on this run: {listed}")
+    mask = pd.Series(False, index=index)
+    for chapter in chapters:
+        if chapter.get("name") not in names:
+            continue
+        if not chapter.get("start") or not chapter.get("end"):
+            raise ValueError(f"chapter {chapter.get('name')!r} is not closed")
+        start = _utc_timestamp(chapter["start"], index)
+        end = _utc_timestamp(chapter["end"], index)
+        mask[(index >= start) & (index < end)] = True
+    return mask
+
+
 def choose_baseline(
     df: pd.DataFrame,
     faults: pd.DataFrame | None = None,
@@ -183,17 +208,28 @@ def choose_baseline(
     baseline_start: datetime | pd.Timestamp | None = None,
     baseline_end: datetime | pd.Timestamp | None = None,
     margin: pd.Timedelta | None = None,
+    chapter_mask: pd.Series | None = None,
 ) -> pd.Series:
     """Boolean mask of 'known normal' rows used to fit PCA.
 
-    Priority: explicit baseline_minutes from the start of the pulled window
+    Priority: an explicit chapter mask (fault rows still dropped; fewer than 20 rows raises)
+              -> explicit baseline_minutes from the start of the pulled window
               -> [baseline_start, baseline_end - margin) from a run manifest
               -> everything before the first injected fault (minus margin_samples)
               -> the first `frac` of the window.
 
-    The returned series has ``attrs["baseline_rule"]`` set to ``baseline_minutes``,
-    ``manifest``, ``first_fault``, or ``first_fraction``.
+    The returned series has ``attrs["baseline_rule"]`` set to ``chapters``,
+    ``baseline_minutes``, ``manifest``, ``first_fault``, or ``first_fraction``.
     """
+    if chapter_mask is not None:
+        mask = chapter_mask.reindex(df.index).fillna(False).astype(bool)
+        if faults is not None:
+            labeled = faults.reindex(df.index).fillna(0).max(axis=1) > 0
+            mask = mask & ~labeled
+        if int(mask.sum()) < 20:
+            raise ValueError(f"train chapters left {int(mask.sum())} rows; need at least 20")
+        mask.attrs["baseline_rule"] = "chapters"
+        return mask
     if margin is None:
         margin = _BASELINE_MARGIN
     mask = pd.Series(False, index=df.index)

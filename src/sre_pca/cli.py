@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -21,6 +22,15 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from . import core, plots, prom, runs  # noqa: E402
+
+
+def split_names(text: str | None) -> list[str]:
+    """Split a name list on commas or whitespace.
+
+    PowerShell 5.1 turns an unquoted comma into a space before lab.ps1 sees the argument,
+    so ``batch-1,batch-2`` arrives as ``batch-1 batch-2``.
+    """
+    return [name for name in re.split(r"[\s,]+", text or "") if name]
 
 
 def _window(args, manifest: dict | None) -> tuple[pd.Timestamp, pd.Timestamp, tuple | None]:
@@ -42,6 +52,32 @@ def _bound_text(index: pd.DatetimeIndex, mask: pd.Series) -> tuple[str | None, s
     return runs.iso(chosen[0].to_pydatetime()), runs.iso(chosen[-1].to_pydatetime())
 
 
+def format_contributors(contributors: list[dict]) -> str:
+    """Largest flagged-sample count first. The report keeps first-seen order."""
+    ranked = sorted(contributors, key=lambda item: (-int(item["flagged_samples"]), str(item["name"])))
+    if not ranked:
+        return "-"
+    return " -> ".join(f"{item['name']} {item['flagged_samples']}" for item in ranked)
+
+
+def training_chapter_lines(manifest: dict | None, names: list[str]) -> list[str]:
+    """Local clocks of the named chapters. Gaps between them are not training rows."""
+    if manifest is None or not names:
+        return []
+    by_name: dict[str, dict] = {}
+    for chapter in manifest.get("chapters") or []:
+        by_name.setdefault(chapter.get("name"), chapter)
+    lines = []
+    for name in names:
+        chapter = by_name.get(name) or {}
+        if not chapter.get("start") or not chapter.get("end"):
+            continue
+        start = runs.local_iso(runs.parse_time(chapter["start"]))
+        end = runs.local_iso(runs.parse_time(chapter["end"]))
+        lines.append(f"  {name}: {start} -> {end}")
+    return lines
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sre-pca", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--source", choices=["auto", "prometheus", "synthetic"], default="auto")
@@ -56,6 +92,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--step", default="15s")
     p.add_argument("--baseline-minutes", type=float, default=None,
                    help="fit on the first N minutes of the pulled window (overrides the manifest baseline)")
+    p.add_argument("--train-chapters", default=None,
+                   help="chapter names to fit on, separated by commas or spaces "
+                        "(requires --run; wins over the manifest baseline)")
     p.add_argument("--var-target", type=float, default=0.90, help="keep PCs until this cumulative variance")
     p.add_argument("--k", type=int, default=None, help="force number of PCs kept")
     p.add_argument("--quantile", type=float, default=0.99, help="baseline error quantile used as threshold")
@@ -87,12 +126,26 @@ def main(argv: list[str] | None = None) -> int:
     faults = faults.reindex(df.index).fillna(0).astype(int)
     if a.deseason != "none":
         df = core.remove_seasonality(df, a.period, a.deseason)
+    train_names = split_names(a.train_chapters)
+    chapter_mask = None
+    if train_names:
+        if manifest is None:
+            raise SystemExit("--train-chapters requires --run")
+        try:
+            chapter_mask = core.mask_from_chapters(df.index, manifest.get("chapters") or [], train_names)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
     baseline_start = baseline_end = None
-    if bounds is not None and a.baseline_minutes is None:
+    if bounds is not None and a.baseline_minutes is None and chapter_mask is None:
         baseline_start, baseline_end = bounds
-    base = core.choose_baseline(
-        df, faults, a.baseline_minutes, baseline_start=baseline_start, baseline_end=baseline_end,
-    )
+    try:
+        base = core.choose_baseline(
+            df, faults, a.baseline_minutes, baseline_start=baseline_start, baseline_end=baseline_end,
+            chapter_mask=chapter_mask,
+        )
+    except ValueError as exc:
+        listed = ", ".join(str(chapter.get("name")) for chapter in (manifest or {}).get("chapters") or [])
+        raise SystemExit(f"{exc}. Chapters on this run: {listed}") from exc
     rule = base.attrs.get("baseline_rule", "first_fraction")
     model = core.fit_pca(df[base], var_target=a.var_target, n_components=a.k, threshold_quantile=a.quantile)
     scores = core.score(model, df)
@@ -112,16 +165,25 @@ def main(argv: list[str] | None = None) -> int:
     baseline_text = "n/a"
     if trained_start and trained_end:
         baseline_text = f"{runs.local_iso(runs.parse_time(trained_start))} -> {runs.local_iso(runs.parse_time(trained_end))}"
-    print(f"baseline_rule={rule} baseline: {baseline_text}")
+    if rule == "chapters":
+        print(
+            f"baseline_rule=chapters chapters={','.join(train_names)} "
+            f"baseline_rows={int(base.sum())}"
+        )
+        print("training rows are the named chapters only:")
+        for line in training_chapter_lines(manifest, train_names):
+            print(line)
+    else:
+        print(f"baseline_rule={rule} baseline: {baseline_text}")
     print("explained variance ratio:", np.round(model.explained, 3).tolist())
     print(f"kept k={model.k} PCs (cumulative {model.explained[: model.k].sum():.1%}); "
           f"threshold (q{a.quantile}) = {model.threshold:.3f}")
     print("\nloadings (first PCs):\n", model.loadings().round(2).to_string())
     print("\ndetection summary (fraction of samples flagged as anomalous):\n", ev.to_string(index=False))
     if chapters:
-        print("\nchapters (flagged fraction, seconds to the first flag, contributors in the order they appear):")
+        print("\nchapters (flagged fraction, seconds to the first flag, contributors by flagged samples):")
         for chapter in chapters:
-            names = " -> ".join(item["name"] for item in chapter["contributors"]) or "-"
+            names = format_contributors(chapter["contributors"])
             flagged = chapter["flagged_frac"]
             flagged_text = "n/a" if flagged is None else f"{flagged:.0%}"
             first = chapter["seconds_to_first_flag"]
@@ -163,6 +225,7 @@ def main(argv: list[str] | None = None) -> int:
         "baseline_start": trained_start,
         "baseline_end": trained_end,
         "baseline_rule": rule,
+        "train_chapters": train_names or None,
         "fault_intervals": core.fault_intervals(faults),
         "features": a.features,
     }

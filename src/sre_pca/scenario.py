@@ -11,11 +11,15 @@ The scenario writes reports/runs/<run_id>.json. Analyze that window later with:
   uv run sre-scenario --profile long                               # module 1 lesson 2, 3 hours
   uv run sre-scenario --profile dependencies                       # module 2 lesson 1, 36 minutes
   uv run sre-scenario --profile dependencies-long                  # module 2 lesson 2, 95 minutes
+  uv run sre-scenario --profile day                                # module 3 lesson 1, 70 minutes
+  uv run sre-scenario --profile day-batch                          # module 3 lesson 2, 100 minutes
 
 The long profile repeats the three single faults, then adds retries, a downstream timeout,
 and a memory leak that stays after the allocator stops. See docs/modules/01-one-service/lesson-2-combined.md.
 The dependencies profile is module 2 lesson 1. See docs/modules/02-dependencies/lesson-1-where-it-sits.md.
 The dependencies-long profile is module 2 lesson 2. See docs/modules/02-dependencies/lesson-2-wave-and-breaker.md.
+The day profile is module 3 lesson 1. See docs/modules/03-regimes/lesson-1-busy-day.md.
+The day-batch profile is module 3 lesson 2. See docs/modules/03-regimes/lesson-2-the-job.md.
 """
 
 from __future__ import annotations
@@ -35,6 +39,9 @@ RAMP_STEP_S = 30.0
 LONG_LOAD = "3h30m"
 DEPENDENCY_LOAD = "50m"
 DEPENDENCY_LONG_LOAD = "2h30m"
+DAY_LOAD = "1h40m"
+DAY_BATCH_LOAD = "2h30m"
+ARRIVAL_BUSY = "4"
 # Database error probability for lesson 2. The wave rises from the start to the peak, then returns.
 DB_WAVE_START = "0.05"
 DB_WAVE_PEAK = "0.80"
@@ -44,7 +51,8 @@ DB_WAVE_PEAK = "0.80"
 class Chapter:
     """One named stretch of the long session.
 
-    ``faults`` are applied together at the start. ``ramp`` moves one fault from its first value
+    ``faults`` are applied together at the start. ``regimes`` are applied the same way and logged
+    as regime events, not faults. ``ramp`` moves one fault from its first value
     to its last across the chapter. ``wave`` rises from its first value to its peak at the midpoint,
     then returns to the first value. ``stop_leak`` ends allocation and leaves the memory held.
     """
@@ -53,6 +61,7 @@ class Chapter:
     minutes: float
     role: str
     faults: tuple[tuple[str, str], ...] = ()
+    regimes: tuple[tuple[str, str], ...] = ()
     ramp: tuple[str, str, str] | None = None
     wave: tuple[str, str, str] | None = None
     stop_leak: bool = False
@@ -122,6 +131,34 @@ def dependency_long_chapters() -> list[Chapter]:
     ]
 
 
+def day_chapters() -> list[Chapter]:
+    """70 minutes: quiet, then four times the arrivals, twice, with no injected fault."""
+    busy = (("arrival", ARRIVAL_BUSY),)
+    return [
+        Chapter("quiet", 15, "baseline"),
+        Chapter("busy", 15, "regime", regimes=busy),
+        Chapter("quiet-2", 15, "recovery"),
+        Chapter("busy-2", 15, "regime", regimes=busy),
+        Chapter("close", 10, "unlabeled"),
+    ]
+
+
+def day_batch_chapters() -> list[Chapter]:
+    """100 minutes: one busy stretch, two healthy jobs, then the same job with errors."""
+    job = (("batch", "on"),)
+    return [
+        Chapter("quiet", 15, "baseline"),
+        Chapter("busy", 15, "regime", regimes=(("arrival", ARRIVAL_BUSY),)),
+        Chapter("after-busy", 10, "recovery"),
+        Chapter("batch-1", 10, "regime", regimes=job),
+        Chapter("between-1", 10, "recovery"),
+        Chapter("batch-2", 10, "regime", regimes=job),
+        Chapter("between-2", 10, "recovery"),
+        Chapter("batch-bad", 10, "fault", regimes=job, faults=(("errors", "0.2"),)),
+        Chapter("tail", 10, "unlabeled"),
+    ]
+
+
 def _sleep(minutes: float, label: str) -> None:
     end = time.time() + minutes * 60
     while (left := end - time.time()) > 0:
@@ -137,6 +174,7 @@ def _start_chapter(manifest: dict, chapter: Chapter, root: Path, stamp: datetime
         "start": runs.iso(stamp),
         "end": None,
         "faults": {kind: value for kind, value in chapter.faults},
+        "regimes": {kind: value for kind, value in chapter.regimes},
         "ramp": list(chapter.ramp) if chapter.ramp else None,
         "wave": list(chapter.wave) if chapter.wave else None,
     })
@@ -160,6 +198,7 @@ def _remember_plan(manifest: dict, chapters: list[Chapter], root: Path) -> None:
             "offset_min": offset,
             "minutes": chapter.minutes,
             "faults": {kind: value for kind, value in chapter.faults},
+            "regimes": {kind: value for kind, value in chapter.regimes},
             "ramp": list(chapter.ramp) if chapter.ramp else None,
             "wave": list(chapter.wave) if chapter.wave else None,
         })
@@ -207,6 +246,32 @@ def run_scenario(
         return _run_dependencies(runs_dir=runs_dir, sleep=sleep, now=now, set_fault=set_fault)
     if profile == "dependencies-long":
         return _run_dependencies_long(runs_dir=runs_dir, sleep=sleep, now=now, set_fault=set_fault)
+    if profile == "day":
+        return _run_named(
+            chapters=day_chapters(),
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            banner=(
+                "Module 3 lesson 1 will take ~{total:.0f} min. "
+                f"Start it with load already running, for example load-bg {DAY_LOAD} 20 "
+                "with LOAD_SCRIPT=/scripts/load-day.js."
+            ),
+        )
+    if profile == "day-batch":
+        return _run_named(
+            chapters=day_batch_chapters(),
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            banner=(
+                "Module 3 lesson 2 will take ~{total:.0f} min. "
+                f"Start it with load already running, for example load-bg {DAY_BATCH_LOAD} 20 "
+                "with LOAD_SCRIPT=/scripts/load-day.js."
+            ),
+        )
     if profile != "default":
         raise ValueError(f"unknown scenario profile {profile!r}")
     return _run_default(
@@ -399,6 +464,44 @@ def _run_dependencies_long(
     return manifest
 
 
+def _run_named(
+    *,
+    chapters: list[Chapter],
+    runs_dir: Path,
+    sleep: Callable[[float, str], None],
+    now: Callable[[], datetime],
+    set_fault: Callable[..., dict],
+    banner: str,
+) -> dict:
+    """Play a fixed chapter list. Used by the module 3 profiles."""
+    manifest = runs.begin_scenario(runs_dir, now())
+
+    def log(event: str) -> None:
+        stamp = now()
+        print(f"[{runs.local_iso(stamp)}] {event}")
+        runs.record_event(manifest, event, runs_dir, now=stamp)
+
+    _remember_plan(manifest, chapters, runs_dir)
+    total = sum(chapter.minutes for chapter in chapters)
+    print(banner.format(total=total))
+    print("Ctrl+C resets faults.")
+    print(f"Recording {runs_dir / (manifest['run_id'] + '.json')}")
+    offset = 0.0
+    for chapter in chapters:
+        print(f"  {offset:6.0f} min  {chapter.name} ({chapter.minutes:.0f} min, {chapter.role})")
+        offset += chapter.minutes
+    try:
+        for chapter in chapters:
+            _play_chapter(chapter, manifest, runs_dir, sleep, now, set_fault, log)
+        log("scenario done")
+    except KeyboardInterrupt:
+        _end_chapter(manifest, runs_dir, now())
+        _release(set_fault)
+        log("interrupted - faults reset")
+        raise
+    return manifest
+
+
 def _play_chapter(
     chapter: Chapter,
     manifest: dict,
@@ -413,6 +516,11 @@ def _play_chapter(
     log(f"chapter {chapter.name} start")
     if chapter.role == "baseline":
         log("baseline start")
+    active_regimes: list[str] = []
+    for kind, value in chapter.regimes:
+        set_fault(kind, value)
+        log(f"regime {kind}={value} ON")
+        active_regimes.append(kind)
     active: list[str] = []
     for kind, value in chapter.faults:
         set_fault(kind, value)
@@ -445,6 +553,8 @@ def _play_chapter(
         if "leak" not in active:
             active.append("leak")
     set_fault("reset")
+    for kind in active_regimes:
+        log(f"regime {kind} OFF")
     for kind in active:
         log(f"fault {kind} OFF")
     _end_chapter(manifest, runs_dir, now())
@@ -453,7 +563,11 @@ def _play_chapter(
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sre-scenario", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--profile", choices=["default", "long", "dependencies", "dependencies-long"], default="default")
+    p.add_argument(
+        "--profile",
+        choices=["default", "long", "dependencies", "dependencies-long", "day", "day-batch"],
+        default="default",
+    )
     p.add_argument("--baseline-min", type=float, default=10)
     p.add_argument("--fault-min", type=float, default=3)
     p.add_argument("--gap-min", type=float, default=3)
@@ -491,6 +605,20 @@ def main(argv: list[str] | None = None) -> int:
         run_id = manifest["run_id"]
         print(f"Now analyze it:  uv run sre-pca --run {run_id} --features app --reports-dir reports/module2-long-app")
         print(f"  uv run sre-pca --run {run_id} --features dependencies --reports-dir reports/module2-long")
+    elif a.profile == "day":
+        run_id = manifest["run_id"]
+        print(f"Now analyze it:  uv run sre-pca --run {run_id} --reports-dir reports/module3-day")
+        print(
+            f"  uv run sre-pca --run {run_id} --deseason stl --period 120 "
+            "--reports-dir reports/module3-day-deseason"
+        )
+    elif a.profile == "day-batch":
+        run_id = manifest["run_id"]
+        print(f"Now analyze it:  uv run sre-pca --run {run_id} --reports-dir reports/module3-batch")
+        print(
+            f"  uv run sre-pca --run {run_id} --train-chapters batch-1,batch-2 "
+            "--reports-dir reports/module3-batch-model"
+        )
     else:
         print(f"Now analyze it:  uv run sre-pca --run {manifest['run_id']}")
     return 0
