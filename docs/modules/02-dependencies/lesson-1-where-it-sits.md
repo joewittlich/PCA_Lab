@@ -43,17 +43,17 @@ The offered load is the same sine wave as module 1. The breaker stays off. The 1
 | Clock | Length | Chapter | What to record |
 |---|---|---|---|
 | 0:00 | 10 min | baseline | One healthy reading of in-flight and of database query time, with units. |
-| 0:10 | 5 min | db-scan | A UTC timestamp. What changed for `/api/items`, and what changed in the database query time? |
+| 0:10 | 5 min | db-scan | A local timestamp. What changed for `/api/items`, and what changed in the database query time? |
 | 0:15 | 3 min | recovery-scan | |
-| 0:18 | 5 min | db-lock | A UTC timestamp. What happened to in-flight and to app CPU while callers waited? |
+| 0:18 | 5 min | db-lock | A local timestamp. What happened to in-flight and to app CPU while callers waited? |
 | 0:23 | 3 min | recovery-lock | |
-| 0:26 | 5 min | external | A UTC timestamp during `/api/work`. Which readings moved? |
+| 0:26 | 5 min | external | A local timestamp during `/api/work`. Which readings moved? |
 | 0:31 | 5 min | recovery-external | |
 | 0:36 | | done | Copy the run ID the scenario prints. |
 
 ## 3. First pass: observe and ask
 
-Use the dashboard **SRE PCA Lab - Dependencies**. Write the run ID, one UTC timestamp, and one raw measurement with its unit. Describe what changed in one sentence, or write one question. "I don't know yet" is a starting point.
+Use the dashboard **SRE PCA Lab - Dependencies**. Write the run ID, one local timestamp, and one raw measurement with its unit. Describe what changed in one sentence, or write one question. "I don't know yet" is a starting point.
 
 Series worth reading on that dashboard: database query time, lock wait, pool in use, in-flight, app CPU, and the client-side latency and error ratio for the external call.
 
@@ -94,7 +94,7 @@ Read the chapter table in each `summary.json`. Check `baseline_rule`. For each c
 
 ## 5. Second pass: revisit and explain
 
-Return to the same run ID, UTC timestamp, and raw measurement.
+Return to the same run ID, local timestamp, and raw measurement.
 
 Revise the sentence from the first pass. Which reading supports the revision? What does the PCA score add to the Grafana chart? Where the named contributor is a database or external series, say so. Where it is an app series, say which other series moved with it. The largest residual is what the kept components left over. A database series that moves in step with an app series can stay inside those components, and the chapter then names the app series. The descriptor list stays as it is.
 

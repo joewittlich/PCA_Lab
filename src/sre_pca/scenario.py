@@ -247,7 +247,7 @@ def _run_default(
 
     def log(event: str) -> None:
         stamp = now()
-        print(f"[{runs.iso(stamp)}] {event}")
+        print(f"[{runs.local_iso(stamp)}] {event}")
         runs.record_event(manifest, event, runs_dir, now=stamp)
 
     _remember_plan(manifest, chapters, runs_dir)
@@ -294,7 +294,7 @@ def _run_long(
 
     def log(event: str) -> None:
         stamp = now()
-        print(f"[{runs.iso(stamp)}] {event}")
+        print(f"[{runs.local_iso(stamp)}] {event}")
         runs.record_event(manifest, event, runs_dir, now=stamp)
 
     _remember_plan(manifest, chapters, runs_dir)
@@ -336,7 +336,7 @@ def _run_dependencies(
 
     def log(event: str) -> None:
         stamp = now()
-        print(f"[{runs.iso(stamp)}] {event}")
+        print(f"[{runs.local_iso(stamp)}] {event}")
         runs.record_event(manifest, event, runs_dir, now=stamp)
 
     _remember_plan(manifest, chapters, runs_dir)
@@ -372,7 +372,7 @@ def _run_dependencies_long(
 
     def log(event: str) -> None:
         stamp = now()
-        print(f"[{runs.iso(stamp)}] {event}")
+        print(f"[{runs.local_iso(stamp)}] {event}")
         runs.record_event(manifest, event, runs_dir, now=stamp)
 
     _remember_plan(manifest, chapters, runs_dir)

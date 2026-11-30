@@ -38,13 +38,25 @@ def iso(value: datetime) -> str:
 
 
 def parse_time(value: str) -> datetime:
+    """Parse an ISO-8601 time into a UTC instant.
+
+    A value with no offset is this computer's local time. A trailing ``Z`` or an
+    explicit offset is that exact instant.
+    """
     text = value.strip()
     if text.endswith("Z"):
         text = text[:-1] + "+00:00"
     parsed = datetime.fromisoformat(text)
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+        parsed = parsed.astimezone()
     return parsed.astimezone(timezone.utc)
+
+
+def local_iso(value: datetime) -> str:
+    """Format an instant in this computer's local time, including the offset."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone().isoformat(timespec="seconds")
 
 
 def parse_duration(text: str) -> timedelta:

@@ -18,7 +18,7 @@ Lesson 1's stack is the right one. Run `up-dependencies` again before this lesso
 ./scripts/lab.sh up-dependencies
 ```
 
-`status` should show `db` and `external` up. Use the **SRE PCA Lab - Dependencies** dashboard. Its clock is UTC, the same clock as the run id.
+`status` should show `db` and `external` up. Use the **SRE PCA Lab - Dependencies** dashboard. Its clock is the local time on this computer. The run id stays the id the scenario prints.
 
 `test-dependencies` takes under a minute. It checks the lesson 1 wiring, then the lesson 2 path: a database error fails `/api/items`, two extra attempts stay bounded, and the breaker returns 503 without waiting. Run it after this rebuild and before the load. It injects faults, so leave it alone once the lesson is running.
 
@@ -63,9 +63,9 @@ About 30% of the load calls `/api/work`. That path does not call the database. T
 | Clock | Length | Chapter | What to record |
 |---|---|---|---|
 | 0:00 | 20 min | baseline | One healthy reading of error ratio, latency, and in-flight, with units. |
-| 0:20 | 30 min | retry-wave | Two UTC timestamps, one early and one late. What happened to error ratio and to latency between them? |
+| 0:20 | 30 min | retry-wave | Two local timestamps, one early and one late. What happened to error ratio and to latency between them? |
 | 0:50 | 10 min | recovery-wave | |
-| 1:00 | 20 min | breaker | One UTC timestamp. What happened to in-flight, latency, and the error ratio? |
+| 1:00 | 20 min | breaker | One local timestamp. What happened to in-flight, latency, and the error ratio? |
 | 1:20 | 15 min | tail | No fault label. What still looks unusual after the breaker chapter? |
 | 1:35 | | done | Copy the run ID the scenario prints. |
 
@@ -125,7 +125,7 @@ Open this after your own first pass. It is one completed run. The next run can n
 
 `baseline_rule` was `manifest` in both reports. Each fit kept 5 components, 92.8% of baseline variance, and a threshold of 4.91. The app fit kept the original 11 descriptors. The dependency fit kept those 11 and all five added series. The reports are `reports/module2-long-app/` and `reports/module2-long/`.
 
-On `retry-wave` the error ratio and the latency rose and then eased. Around 02:40–02:44 UTC the error ratio was about 32%, app p95 about 480 ms, and in-flight about 4.5 requests. By the last five minutes the error ratio was about 0.3% and app p95 about 210 ms. `db_query_p95` stepped from about 24 ms to about 49 ms and back. Pool use peaked near 45%. `db_lock_wait` stayed near 1 ms. The external client stayed near 5 ms, and its error ratio stayed at 0.
+On `retry-wave` the error ratio and the latency rose and then eased. Around 2026-11-28 20:40–20:44 local time the error ratio was about 32%, app p95 about 480 ms, and in-flight about 4.5 requests. By the last five minutes the error ratio was about 0.3% and app p95 about 210 ms. `db_query_p95` stepped from about 24 ms to about 49 ms and back. Pool use peaked near 45%. `db_lock_wait` stayed near 1 ms. The external client stayed near 5 ms, and its error ratio stayed at 0.
 
 On `breaker` the error ratio was about 69%, mean latency about 2.4 ms, app p95 about 5 ms, and in-flight about 0. App CPU was about 0.04 cores. The module 1 timeout chapter, in `reports/long-run`, was 100% HTTP 5xx, with p95 latency 1.48 s. Its in-flight gauge reached 35, and the one-minute average was about 19. App CPU there was about 0.04 cores. About 30% of this lesson's load calls `/api/work` and stays successful, so the database path tops out near 70% errors.
 

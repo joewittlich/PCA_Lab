@@ -11,7 +11,7 @@ Machine setup, ports, and how a manifest selects the analysis window stay in the
 
 ## Follow one result from Grafana to the report and back
 
-1. **First pass: observe and ask.** Run the single faults lab. Record the run ID, UTC window, and a raw measurement with units. Find the same window in the score plot and write an initial explanation or question. You can start with “I don’t know yet.”
+1. **First pass: observe and ask.** Run the single faults lab. Record the run ID, local time window, and a raw measurement with units. Find the same window in the score plot and write an initial explanation or question. You can start with “I don’t know yet.”
 2. **Choose help when you need it.** Follow your question into [PCA for a new SRE](en-US/pca-method.md#find-the-explanation-you-need). Use [Math practice for PCA](en-US/pca-math.md) if you want to calculate a two-measurement score.
 3. **Second pass: revisit and explain.** Return to the original run, time window, and measurement. Revise your explanation. Say which evidence supports it, what the score adds, and what you would still check.
 
