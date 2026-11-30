@@ -16,6 +16,8 @@
   uv run sre-fault external_latency 400
   uv run sre-fault external_errors 0.4
   uv run sre-fault breaker on      # /api/items fails fast; a bulkhead caps the trial call
+  uv run sre-fault arrival 4       # day-load multiplier (1 = quiet). Not a fault gauge
+  uv run sre-fault batch on        # scheduled-job burn. Not a fault gauge
   uv run sre-fault reset           # clears every fault except held leak memory
 """
 
@@ -84,10 +86,14 @@ def describe_fault(kind: str, value: str | None = None) -> tuple[str, str, dict]
         return "POST", "/fault/external-errors", {"rate": float(value if value is not None else 0.4)}
     if kind == "breaker":
         return "POST", "/fault/breaker", {"on": _on(value)}
+    if kind == "arrival":
+        return "POST", "/fault/arrival", {"scale": float(value if value is not None else 1)}
+    if kind == "batch":
+        return "POST", "/fault/batch", {"on": _on(value)}
     raise SystemExit(
         f"unknown fault {kind!r}; use status|reset|latency|cpu|errors|retries|"
         "client_retries|downstream|timeout|leak|leak_release|"
-        "db_scan|db_lock|db_errors|external_latency|external_errors|breaker"
+        "db_scan|db_lock|db_errors|external_latency|external_errors|breaker|arrival|batch"
     )
 
 

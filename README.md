@@ -142,6 +142,27 @@ Lesson 1 adds a database and a black box. Lesson 2, on that same stack, is a ret
 | App plus dependency series | `./scripts/lab.sh analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-long` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-long` |
 | Stop the load | `./scripts/lab.sh load-stop` | `.\scripts\lab.ps1 load-stop` |
 
+## Module 3: regimes
+
+Lesson 1 is a quiet level and a busy level, with no injected errors. Lesson 2 runs that envelope once, then a repeated job, then the same job with errors. The page is [docs/modules/03-regimes/README.md](docs/modules/03-regimes/README.md). Use the module 1 stack. Bring the dependency stack down first if it is running. The load script is `load/load-day.js`. Set `LOAD_SCRIPT` only for that load command.
+
+| Lesson 1 | macOS / Linux | Windows PowerShell |
+|---|---|---|
+| Start the module 1 stack | `./scripts/lab.sh up` | `.\scripts\lab.ps1 up` |
+| Load, then leave it | `LOAD_SCRIPT=/scripts/load-day.js ./scripts/lab.sh load-bg 1h40m 20` | `$env:LOAD_SCRIPT = "/scripts/load-day.js"; .\scripts\lab.ps1 load-bg 1h40m 20; Remove-Item Env:LOAD_SCRIPT` |
+| Scenario | `./scripts/lab.sh scenario --profile day` | `.\scripts\lab.ps1 scenario --profile day` |
+| Manifest baseline | `./scripts/lab.sh analyze --source prometheus --run latest --reports-dir reports/module3-day` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --reports-dir reports/module3-day` |
+| Envelope removed | `./scripts/lab.sh analyze --source prometheus --run latest --deseason stl --period 120 --reports-dir reports/module3-day-deseason` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --deseason stl --period 120 --reports-dir reports/module3-day-deseason` |
+| Stop the load | `./scripts/lab.sh load-stop` | `.\scripts\lab.ps1 load-stop` |
+
+| Lesson 2 | macOS / Linux | Windows PowerShell |
+|---|---|---|
+| Load, then leave it | `LOAD_SCRIPT=/scripts/load-day.js ./scripts/lab.sh load-bg 2h30m 20` | `$env:LOAD_SCRIPT = "/scripts/load-day.js"; .\scripts\lab.ps1 load-bg 2h30m 20; Remove-Item Env:LOAD_SCRIPT` |
+| Scenario | `./scripts/lab.sh scenario --profile day-batch` | `.\scripts\lab.ps1 scenario --profile day-batch` |
+| Quiet-day model | `./scripts/lab.sh analyze --source prometheus --run latest --reports-dir reports/module3-batch` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --reports-dir reports/module3-batch` |
+| Model of the healthy job | `./scripts/lab.sh analyze --source prometheus --run latest --train-chapters batch-1,batch-2 --reports-dir reports/module3-batch-model` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --train-chapters batch-1,batch-2 --reports-dir reports/module3-batch-model` |
+| Stop the load | `./scripts/lab.sh load-stop` | `.\scripts\lab.ps1 load-stop` |
+
 The first `up` downloads about 1.5 GB of images and builds the app, so it takes a few minutes. `status` should then show
 every Prometheus target as `up`. `load` records `reports/runs/<run_id>.json`, and the scenario completes that file.
 `./scripts/lab.sh test-short` (PowerShell: `.\scripts\lab.ps1 test-short`) runs a live five-minute check of the same path
@@ -354,10 +375,12 @@ config/prometheus/       scrape config
 config/grafana/          provisioned datasource + dashboard
 docs/modules/01-one-service/  module 1: lesson 1 single faults, lesson 2 combined faults
 docs/modules/02-dependencies/ module 2: where the cause sits, then the retry wave and the breaker
+docs/modules/03-regimes/ module 3: a busy healthy day, then a repeated job
 services/db/             module 2 database mock, started only by up-dependencies
 services/external/       module 2 black box, started only by up-dependencies
 docs/first-on-call/      offline reading of the same method, facilitator guide, and recorded evidence
-load/load.js             k6 load profile
+load/load.js             k6 load profile (module 1 and module 2)
+load/load-day.js         module 3 load profile; set LOAD_SCRIPT=/scripts/load-day.js
 notebooks/               starter notebook (+ generator script)
 src/sre_pca/             core.py (PCA logic), prom.py (Prometheus API), synthetic.py, plots.py,
                          cli.py (sre-pca), fault.py (sre-fault), scenario.py (sre-scenario),

@@ -32,6 +32,25 @@ def test_clock_reads_local_and_keeps_utc_ids():
     assert runs.run_id_from(stamp) == "20261129T024000Z"
 
 
+def test_regime_on_sets_baseline_end_once(tmp_path):
+    manifest = runs.begin_scenario(tmp_path, T0)
+    runs.record_event(manifest, "baseline start", tmp_path, now=T0)
+    assert manifest["scenario"]["baseline_end"] is None
+    runs.record_event(manifest, "regime arrival=4 ON", tmp_path, now=T0 + timedelta(minutes=15))
+    assert manifest["scenario"]["baseline_end"] == "2026-11-27T19:15:00+00:00"
+    runs.record_event(manifest, "regime arrival OFF", tmp_path, now=T0 + timedelta(minutes=30))
+    runs.record_event(manifest, "regime arrival=4 ON", tmp_path, now=T0 + timedelta(minutes=45))
+    runs.record_event(manifest, "fault errors=0.2 ON", tmp_path, now=T0 + timedelta(minutes=80))
+    assert manifest["scenario"]["baseline_end"] == "2026-11-27T19:15:00+00:00"
+
+
+def test_fault_on_still_sets_baseline_end_when_it_is_first(tmp_path):
+    manifest = runs.begin_scenario(tmp_path, T0)
+    runs.record_event(manifest, "fault latency=300 ON", tmp_path, now=T0 + timedelta(minutes=10))
+    runs.record_event(manifest, "regime arrival=4 ON", tmp_path, now=T0 + timedelta(minutes=20))
+    assert manifest["scenario"]["baseline_end"] == "2026-11-27T19:10:00+00:00"
+
+
 def test_duration_and_load_manifest(tmp_path):
     assert runs.parse_duration("40m") == timedelta(minutes=40)
     assert runs.parse_duration("1h30m") == timedelta(minutes=90)
