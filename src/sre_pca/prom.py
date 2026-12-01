@@ -53,9 +53,71 @@ DEPENDENCY_QUERIES: dict[str, str] = {
     ),
 }
 
+_USER = 'job=~"catalog|checkout"'
+_CATALOG = 'job="catalog"'
+_CHECKOUT = 'job="checkout"'
+
+# One series each. User RED is the two morning apps. Hop series are the pipeline.
+MORNING_USER_QUERIES: dict[str, str] = {
+    "user_req_rate": f"sum(rate(http_requests_total{{{_USER}}}{_RATE}))",
+    "user_5xx_ratio": (
+        f'(sum(rate(http_requests_total{{{_USER},status=~"5.."}}{_RATE})) or vector(0))'
+        f" / clamp_min(sum(rate(http_requests_total{{{_USER}}}{_RATE})), 1e-9)"
+    ),
+    "user_404_ratio": (
+        f'(sum(rate(http_requests_total{{{_USER},status="404"}}{_RATE})) or vector(0))'
+        f" / clamp_min(sum(rate(http_requests_total{{{_USER}}}{_RATE})), 1e-9)"
+    ),
+    "user_429_ratio": (
+        f'(sum(rate(http_requests_total{{{_USER},status="429"}}{_RATE})) or vector(0))'
+        f" / clamp_min(sum(rate(http_requests_total{{{_USER}}}{_RATE})), 1e-9)"
+    ),
+    "user_401_ratio": (
+        f'(sum(rate(http_requests_total{{{_USER},status="401"}}{_RATE})) or vector(0))'
+        f" / clamp_min(sum(rate(http_requests_total{{{_USER}}}{_RATE})), 1e-9)"
+    ),
+    "user_lat_p95": (
+        "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket"
+        f"{{{_USER}}}{_RATE})))"
+    ),
+    "user_inflight": f"sum(avg_over_time(http_requests_in_flight{{{_USER}}}{_RATE}))",
+    "catalog_cpu": f"sum(rate(process_cpu_seconds_total{{{_CATALOG}}}{_RATE}))",
+    "checkout_cpu": f"sum(rate(process_cpu_seconds_total{{{_CHECKOUT}}}{_RATE}))",
+}
+
+MORNING_HOP_QUERIES: dict[str, str] = {
+    "queue_depth": 'max(queue_depth{job="queue"})',
+    "dlq_rate": f'(sum(rate(queue_dlq_total{{job="queue"}}{_RATE})) or vector(0))',
+    "batch_cpu": f'sum(rate(process_cpu_seconds_total{{job="batch"}}{_RATE}))',
+    "store_lock_wait": (
+        'histogram_quantile(0.95, sum by (le) (rate(store_lock_wait_seconds_bucket{job="store"}'
+        f"{_RATE})))"
+    ),
+    "store_pool_wait": (
+        'histogram_quantile(0.95, sum by (le) (rate(store_pool_wait_seconds_bucket{job="store"}'
+        f"{_RATE})))"
+    ),
+    "store_disk_used_frac": 'max(store_disk_used_frac{job="store"})',
+    "sync_error_ratio": (
+        '(sum(rate(sync_requests_total{job="sync",op="upsert",status=~"5.."}'
+        f"{_RATE})) or vector(0))"
+        ' / clamp_min(sum(rate(sync_requests_total{job="sync",op="upsert"}'
+        f"{_RATE})), 1e-9)"
+    ),
+    "sync_lat_p95": (
+        "histogram_quantile(0.95, sum by (le) (rate(sync_request_duration_seconds_bucket"
+        f'{{job="sync",op="upsert"}}{_RATE})))'
+    ),
+    "auth_refresh_failures": (
+        f'(sum(rate(auth_refresh_total{{job="auth",result="fail"}}{_RATE})) or vector(0))'
+    ),
+}
+
 FEATURE_SETS: dict[str, dict[str, str]] = {
     "app": DEFAULT_QUERIES,
     "dependencies": {**DEFAULT_QUERIES, **DEPENDENCY_QUERIES},
+    "morning-user": MORNING_USER_QUERIES,
+    "morning": {**MORNING_USER_QUERIES, **MORNING_HOP_QUERIES},
 }
 
 FAULT_QUERY = f"max by (type) (demo_fault_active{{{_APP}}})"

@@ -17,7 +17,16 @@
   uv run sre-fault external_errors 0.4
   uv run sre-fault breaker on      # /api/items fails fast; a bulkhead caps the trial call
   uv run sre-fault arrival 4       # day-load multiplier (1 = quiet). Not a fault gauge
-  uv run sre-fault batch on        # scheduled-job burn. Not a fault gauge
+  uv run sre-fault batch on        # scheduled-job burn on the demo app. Not a fault gauge
+  uv run sre-fault pipeline on     # module 4 morning batch. Not a fault gauge
+  uv run sre-fault worker_ack off  # module 4 worker stops pulling
+  uv run sre-fault poison 0.02
+  uv run sre-fault queue_throttle 0.08
+  uv run sre-fault deadlock 0.25
+  uv run sre-fault disk 0.25       # simulated store disk fill, 0 to 1
+  uv run sre-fault files_errors 1
+  uv run sre-fault files_throttle 0.2
+  uv run sre-fault auth_refresh on
   uv run sre-fault reset           # clears every fault except held leak memory
 """
 
@@ -32,18 +41,72 @@ import urllib.request
 
 APP_URL = os.getenv("APP_URL", "http://localhost:8000")
 
+# Module 4 kinds. `batch` stays the demo-app burn. `pipeline` is the morning producer.
+_MORNING: dict[str, tuple[str, str]] = {
+    "pipeline": ("BATCH_URL", "http://localhost:8022"),
+    "worker_ack": ("WORKER_URL", "http://localhost:8024"),
+    "poison": ("WORKER_URL", "http://localhost:8024"),
+    "queue_throttle": ("QUEUE_URL", "http://localhost:8021"),
+    "deadlock": ("STORE_URL", "http://localhost:8023"),
+    "disk": ("STORE_URL", "http://localhost:8023"),
+    "files_errors": ("FILES_URL", "http://localhost:8025"),
+    "files_throttle": ("FILES_URL", "http://localhost:8025"),
+    "auth_refresh": ("AUTH_URL", "http://localhost:8020"),
+}
 
-def call(path: str, method: str = "POST", **params) -> dict:
+
+def target_for(kind: str) -> str | None:
+    """Base URL for a morning kind, or None when the kind belongs to the demo app."""
+    spec = _MORNING.get(kind)
+    if spec is None:
+        return None
+    env_name, default = spec
+    return os.getenv(env_name, default)
+
+
+# Catalog, checkout, and sync take the entropy arm and reset. They are not fault kinds.
+_ENTROPY_EXTRA: tuple[tuple[str, str], ...] = (
+    ("CATALOG_URL", "http://localhost:8027"),
+    ("CHECKOUT_URL", "http://localhost:8028"),
+    ("SYNC_URL", "http://localhost:8026"),
+)
+
+
+def morning_bases() -> list[str]:
+    """One URL per morning fault target, in a stable order."""
+    seen: list[str] = []
+    for env_name, default in _MORNING.values():
+        base = os.getenv(env_name, default)
+        if base not in seen:
+            seen.append(base)
+    return seen
+
+
+def entropy_bases() -> list[str]:
+    """Nine morning bases. The extra three are not ``describe_fault`` kinds."""
+    seen = morning_bases()
+    for env_name, default in _ENTROPY_EXTRA:
+        base = os.getenv(env_name, default)
+        if base not in seen:
+            seen.append(base)
+    return seen
+
+
+def call_at(base: str, path: str, method: str = "POST", timeout: float = 5, **params) -> dict:
     q = ("?" + urllib.parse.urlencode(params)) if params else ""
-    req = urllib.request.Request(f"{APP_URL}{path}{q}", method=method)
+    req = urllib.request.Request(f"{base}{path}{q}", method=method)
     try:
-        with urllib.request.urlopen(req, timeout=5) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace").strip()
-        raise SystemExit(f"{method} {APP_URL}{path} failed: HTTP {exc.code} {detail}") from exc
+        raise SystemExit(f"{method} {base}{path} failed: HTTP {exc.code} {detail}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise SystemExit(f"{method} {APP_URL}{path} failed: {exc}") from exc
+        raise SystemExit(f"{method} {base}{path} failed: {exc}") from exc
+
+
+def call(path: str, method: str = "POST", **params) -> dict:
+    return call_at(APP_URL, path, method, **params)
 
 
 def _on(value: str | None) -> str:
@@ -90,16 +153,68 @@ def describe_fault(kind: str, value: str | None = None) -> tuple[str, str, dict]
         return "POST", "/fault/arrival", {"scale": float(value if value is not None else 1)}
     if kind == "batch":
         return "POST", "/fault/batch", {"on": _on(value)}
+    if kind == "pipeline":
+        return "POST", "/fault/run", {"on": _on(value)}
+    if kind == "worker_ack":
+        return "POST", "/fault/ack", {"on": _on(value)}
+    if kind == "poison":
+        return "POST", "/fault/poison", {"rate": float(value if value is not None else 0.02)}
+    if kind == "queue_throttle":
+        return "POST", "/fault/throttle", {"rate": float(value if value is not None else 0.08)}
+    if kind == "deadlock":
+        return "POST", "/fault/deadlock", {"rate": float(value if value is not None else 0.25)}
+    if kind == "disk":
+        return "POST", "/fault/disk", {"used": float(value if value is not None else 0.25)}
+    if kind == "files_errors":
+        return "POST", "/fault/errors", {"rate": float(value if value is not None else 1)}
+    if kind == "files_throttle":
+        return "POST", "/fault/throttle", {"rate": float(value if value is not None else 0.2)}
+    if kind == "auth_refresh":
+        return "POST", "/fault/refresh", {"on": _on(value)}
     raise SystemExit(
         f"unknown fault {kind!r}; use status|reset|latency|cpu|errors|retries|"
         "client_retries|downstream|timeout|leak|leak_release|"
-        "db_scan|db_lock|db_errors|external_latency|external_errors|breaker|arrival|batch"
+        "db_scan|db_lock|db_errors|external_latency|external_errors|breaker|arrival|batch|"
+        "pipeline|worker_ack|poison|queue_throttle|deadlock|disk|files_errors|files_throttle|auth_refresh"
     )
+
+
+def _reset_morning() -> None:
+    """Clear morning faults when those services are up. A closed port does not fail the demo app."""
+    for base in entropy_bases():
+        try:
+            call_at(base, "/fault/reset", timeout=1.0)
+        except SystemExit:
+            pass
+
+
+def arm_entropy(seed: int) -> None:
+    """Arm all nine bases. On failure, disarm every base, then raise ``RuntimeError``.
+
+    ``call_at`` raises ``SystemExit``. That must not leave a half-armed run, and it must
+    not be the exception that leaves this function.
+    """
+    bases = entropy_bases()
+    try:
+        for base in bases:
+            call_at(base, "/fault/entropy", timeout=5, seed=int(seed), on="true")
+    except SystemExit as exc:
+        for base in bases:
+            try:
+                call_at(base, "/fault/entropy", timeout=1.0, on="false")
+            except SystemExit:
+                pass
+        raise RuntimeError("entropy arm failed") from exc
 
 
 def set_fault(kind: str, value: str | None = None) -> dict:
     method, path, params = describe_fault(kind, value)
-    return call(path, method, **params)
+    if kind == "reset":
+        result = call_at(APP_URL, path, method, **params)
+        _reset_morning()
+        return result
+    base = target_for(kind) or APP_URL
+    return call_at(base, path, method, **params)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -25,15 +25,23 @@ function Invoke-Compose {
     if ($LASTEXITCODE -ne 0) { throw "docker compose $args failed (exit $LASTEXITCODE)" }
 }
 
+function Test-Container([string]$Name) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "SilentlyContinue"
+    docker inspect $Name *> $null
+    $present = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prev
+    return $present
+}
+
 function Get-ComposeFileArgs {
     # load/load-stop must use the same files as the running stack. The base file
     # alone recreates demo-app without DB_URL and treats db and external as orphans.
-    $prev = $ErrorActionPreference
-    $ErrorActionPreference = "SilentlyContinue"
-    docker inspect db *> $null
-    $present = ($LASTEXITCODE -eq 0)
-    $ErrorActionPreference = $prev
-    if ($present) {
+    # The morning file is the same kind of override: without it, k6 loses CATALOG_URL.
+    if (Test-Container "catalog") {
+        return @("-f", "docker-compose.yml", "-f", "docker-compose.morning.yml")
+    }
+    if (Test-Container "db") {
         return @("-f", "docker-compose.yml", "-f", "docker-compose.dependencies.yml")
     }
     return @()
@@ -69,16 +77,19 @@ function Show-Usage {
 @"
 Usage: .\scripts\lab.ps1 <command> [args]
 
-Stack:    up | up-dependencies | down | down-dependencies | nuke | status | logs [service]
+Stack:    up | up-dependencies | up-morning | down | down-dependencies | down-morning | nuke | status | logs [service]
           up-dependencies is module 2 (docs/modules/02-dependencies/). Bring the module 1 stack down first.
+          up-morning is module 4 (docs/modules/04-morning/). Bring the module 1 or module 2 stack down first.
 Load:     load [dur] [rps] | load-bg [dur] [rps] | load-stop
 Faults:   fault latency <ms> | fault cpu on|off | fault errors <rate> | fault retries <n> | fault reset | fault status
           fault client_retries <n> | fault downstream <ms> | fault timeout <ms> | fault leak <mb> | fault leak_release
           fault db_scan <rows> | fault db_lock on|off | fault db_errors <rate> | fault external_latency <ms> | fault external_errors <rate> | fault breaker on|off
-          scenario [--baseline-min 5 --fault-min 2 --gap-min 2 | --profile long | --profile dependencies | --profile dependencies-long | --profile day | --profile day-batch]
+          fault pipeline on|off | fault worker_ack on|off | fault poison <rate> | fault queue_throttle <rate> | fault deadlock <rate> | fault disk <fraction> | fault files_errors <rate> | fault files_throttle <rate> | fault auth_refresh on|off
+          scenario [--baseline-min 5 --fault-min 2 --gap-min 2 | --profile long | --profile dependencies | --profile dependencies-long | --profile day | --profile day-batch | --profile morning | --profile morning-hops | --profile morning-open | --profile morning-chaos]
           --profile long is module 1 lesson 2 (docs/modules/01-one-service/)
           --profile dependencies is module 2 lesson 1. --profile dependencies-long is module 2 lesson 2 (docs/modules/02-dependencies/)
           --profile day is module 3 lesson 1. --profile day-batch is module 3 lesson 2 (docs/modules/03-regimes/). Set LOAD_SCRIPT=/scripts/load-day.js for those two loads.
+          --profile morning, morning-hops, morning-open, and morning-chaos are module 4 (docs/modules/04-morning/). Set LOAD_SCRIPT=/scripts/load-morning.js. The default feature set is the wrong one for these runs.
 Analysis: analyze [--run latest | --minutes 40 ...] | synthetic | notebook | exporter | test | test-short | test-dependencies
           test-dependencies checks lesson 1 wiring and the lesson 2 breaker. The stack must be up, and a lesson must not be running.
 "@
@@ -91,8 +102,14 @@ switch ($Command) {
         Invoke-Compose -f docker-compose.yml -f docker-compose.dependencies.yml up -d --build
         & $PSCommandPath status
     }
+    "up-morning" {
+        Assert-Docker
+        Invoke-Compose -f docker-compose.yml -f docker-compose.morning.yml up -d --build
+        & $PSCommandPath status
+    }
     "down"   { Invoke-Compose down }
     "down-dependencies" { Invoke-Compose -f docker-compose.yml -f docker-compose.dependencies.yml --profile load down }
+    "down-morning" { Invoke-Compose -f docker-compose.yml -f docker-compose.morning.yml --profile load down }
     "nuke"   { Invoke-Compose --profile load down -v }
     "status" {
         Invoke-Compose ps

@@ -24,7 +24,9 @@ compose() {
 # load/load-stop must use the same files as the running stack. The base file
 # alone recreates demo-app without DB_URL and treats db and external as orphans.
 compose_stack() {
-  if docker inspect db >/dev/null 2>&1; then
+  if docker inspect catalog >/dev/null 2>&1; then
+    compose -f docker-compose.yml -f docker-compose.morning.yml "$@"
+  elif docker inspect db >/dev/null 2>&1; then
     compose -f docker-compose.yml -f docker-compose.dependencies.yml "$@"
   else
     compose "$@"
@@ -57,8 +59,10 @@ Usage: ./scripts/lab.sh <command> [args]
 Stack
   up                 build + start the stack (app, collector, prometheus, node-exporter, grafana)
   up-dependencies    module 2 stack: adds db and external (bring module 1 down first)
+  up-morning         module 4 stack: the morning pipeline (bring module 1 or module 2 down first)
   down               stop the stack (keeps Prometheus/Grafana data)
   down-dependencies  stop the module 2 stack, including db and external
+  down-morning       stop the module 4 stack, including the morning pipeline
   nuke               stop and DELETE volumes (fresh Prometheus/Grafana)
   status             containers + Prometheus scrape target health
   logs [service]     follow logs
@@ -68,7 +72,8 @@ Load & faults
   load-stop          stop background k6
   fault <kind> [v]   latency <ms> | cpu on|off | errors <rate> | retries <n> | client_retries <n> | downstream <ms> | timeout <ms> | leak <mb> | leak_release | reset | status
                      db_scan <rows> | db_lock on|off | db_errors <rate> | external_latency <ms> | external_errors <rate> | breaker on|off
-  scenario [args]    scripted faults. Default ~28 min. --profile long is module 1 lesson 2 (docs/modules/01-one-service/). --profile dependencies is module 2 lesson 1. --profile dependencies-long is module 2 lesson 2 (docs/modules/02-dependencies/). --profile day is module 3 lesson 1. --profile day-batch is module 3 lesson 2 (docs/modules/03-regimes/). Set LOAD_SCRIPT=/scripts/load-day.js for those two loads.
+                     pipeline on|off | worker_ack on|off | poison <rate> | queue_throttle <rate> | deadlock <rate> | disk <fraction> | files_errors <rate> | files_throttle <rate> | auth_refresh on|off
+  scenario [args]    scripted faults. Default ~28 min. --profile long is module 1 lesson 2 (docs/modules/01-one-service/). --profile dependencies is module 2 lesson 1. --profile dependencies-long is module 2 lesson 2 (docs/modules/02-dependencies/). --profile day is module 3 lesson 1. --profile day-batch is module 3 lesson 2 (docs/modules/03-regimes/). Set LOAD_SCRIPT=/scripts/load-day.js for those two loads. --profile morning, morning-hops, morning-open, and morning-chaos are module 4 (docs/modules/04-morning/). Set LOAD_SCRIPT=/scripts/load-morning.js. The default feature set is the wrong one for these runs.
 Analysis
   analyze [args]     run the full PCA analysis (CLI), plots in reports/   e.g. analyze --run latest
   synthetic          same, on synthetic data (no Docker needed)
@@ -91,9 +96,18 @@ case "$cmd" in
     echo
     "$0" status
     ;;
+  up-morning)
+    need_docker
+    compose -f docker-compose.yml -f docker-compose.morning.yml up -d --build
+    echo
+    "$0" status
+    ;;
   down)      compose down ;;
   down-dependencies)
     compose -f docker-compose.yml -f docker-compose.dependencies.yml --profile load down
+    ;;
+  down-morning)
+    compose -f docker-compose.yml -f docker-compose.morning.yml --profile load down
     ;;
   nuke)      compose --profile load down -v ;;
   status)
@@ -119,7 +133,7 @@ for t in json.load(sys.stdin)["data"]["activeTargets"]:
     py python -m sre_pca.runs load-start --duration "$LOAD_DURATION" --rps "$LOAD_RPS" \
       || echo "warning: could not write the run manifest" >&2
     set +e
-    if docker inspect db >/dev/null 2>&1; then
+    if docker inspect catalog >/dev/null 2>&1 || docker inspect db >/dev/null 2>&1; then
       compose_stack --profile load run --no-deps --rm k6
     else
       compose_stack --profile load run --rm k6

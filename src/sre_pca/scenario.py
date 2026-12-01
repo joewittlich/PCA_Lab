@@ -13,6 +13,10 @@ The scenario writes reports/runs/<run_id>.json. Analyze that window later with:
   uv run sre-scenario --profile dependencies-long                  # module 2 lesson 2, 95 minutes
   uv run sre-scenario --profile day                                # module 3 lesson 1, 70 minutes
   uv run sre-scenario --profile day-batch                          # module 3 lesson 2, 100 minutes
+  uv run sre-scenario --profile morning                            # module 4 lesson 1, 45 minutes
+  uv run sre-scenario --profile morning-hops                       # module 4 lesson 2, 55 minutes
+  uv run sre-scenario --profile morning-open                       # module 4 lesson 3, 70 minutes
+  uv run sre-scenario --profile morning-chaos                      # module 4 bonus, 60 minutes
 
 The long profile repeats the three single faults, then adds retries, a downstream timeout,
 and a memory leak that stays after the allocator stops. See docs/modules/01-one-service/lesson-2-combined.md.
@@ -20,18 +24,25 @@ The dependencies profile is module 2 lesson 1. See docs/modules/02-dependencies/
 The dependencies-long profile is module 2 lesson 2. See docs/modules/02-dependencies/lesson-2-wave-and-breaker.md.
 The day profile is module 3 lesson 1. See docs/modules/03-regimes/lesson-1-busy-day.md.
 The day-batch profile is module 3 lesson 2. See docs/modules/03-regimes/lesson-2-the-job.md.
+The morning profiles are module 4. See docs/modules/04-morning/. The morning batch is the
+``pipeline`` regime. Chapter ``batch`` is that healthy job. The demo-app ``batch`` kind is unchanged.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
-from . import runs
+from . import fault, runs
+from .chaos_judge import merge_owner_payloads
+from .entropy import new_seed
 from .fault import set_fault
 
 STEPS = [("latency", "300"), ("cpu", "on"), ("errors", "0.2")]
@@ -41,7 +52,22 @@ DEPENDENCY_LOAD = "50m"
 DEPENDENCY_LONG_LOAD = "2h30m"
 DAY_LOAD = "1h40m"
 DAY_BATCH_LOAD = "2h30m"
+MORNING_LOAD = "70m"
+MORNING_HOPS_LOAD = "80m"
+MORNING_OPEN_LOAD = "100m"
+MORNING_CHAOS_LOAD = "90m"
+CHAOS_OWNERS: tuple[tuple[str, str, str], ...] = (
+    ("batch", "BATCH_URL", "http://localhost:8022"),
+    ("worker", "WORKER_URL", "http://localhost:8024"),
+    ("queue", "QUEUE_URL", "http://localhost:8021"),
+    ("store", "STORE_URL", "http://localhost:8023"),
+    ("sync", "SYNC_URL", "http://localhost:8026"),
+    ("auth", "AUTH_URL", "http://localhost:8020"),
+    ("catalog", "CATALOG_URL", "http://localhost:8027"),
+    ("checkout", "CHECKOUT_URL", "http://localhost:8028"),
+)
 ARRIVAL_BUSY = "4"
+PIPELINE = (("pipeline", "on"),)
 # Database error probability for lesson 2. The wave rises from the start to the peak, then returns.
 DB_WAVE_START = "0.05"
 DB_WAVE_PEAK = "0.80"
@@ -52,9 +78,12 @@ class Chapter:
     """One named stretch of the long session.
 
     ``faults`` are applied together at the start. ``regimes`` are applied the same way and logged
-    as regime events, not faults. ``ramp`` moves one fault from its first value
-    to its last across the chapter. ``wave`` rises from its first value to its peak at the midpoint,
-    then returns to the first value. ``stop_leak`` ends allocation and leaves the memory held.
+    as regime events, not faults. ``regime_hold`` applies those regimes and logs them as
+    ``hold`` instead of ``ON``, so a job that is already the baseline does not end it.
+    ``ramp`` moves one fault from its first value to its last across the chapter. ``wave`` rises
+    from its first value to its peak at the midpoint, then returns to the first value.
+    ``pulses`` turn one fault on and off inside the chapter, in minutes from the chapter start.
+    ``stop_leak`` ends allocation and leaves the memory held.
     """
 
     name: str
@@ -65,6 +94,8 @@ class Chapter:
     ramp: tuple[str, str, str] | None = None
     wave: tuple[str, str, str] | None = None
     stop_leak: bool = False
+    regime_hold: bool = False
+    pulses: tuple[tuple[str, str, float, float], ...] = ()
 
 
 def long_chapters() -> list[Chapter]:
@@ -159,6 +190,57 @@ def day_batch_chapters() -> list[Chapter]:
     ]
 
 
+def morning_chapters() -> list[Chapter]:
+    """45 minutes: quiet, the healthy morning job, then a consumer that stops acking."""
+    return [
+        Chapter("quiet", 15, "baseline"),
+        Chapter("batch", 15, "regime", regimes=PIPELINE),
+        Chapter("stuck", 10, "fault", regimes=PIPELINE, faults=(("worker_ack", "off"),)),
+        Chapter("tail", 5, "unlabeled"),
+    ]
+
+
+def morning_hops_chapters() -> list[Chapter]:
+    """55 minutes: the job is already on, then the store, the black box, and the token."""
+    return [
+        Chapter("morning", 15, "baseline", regimes=PIPELINE, regime_hold=True),
+        Chapter("deadlock", 8, "fault", regimes=PIPELINE, faults=(("deadlock", "0.25"),)),
+        Chapter("after-deadlock", 5, "recovery", regimes=PIPELINE),
+        Chapter("files", 8, "fault", regimes=PIPELINE, faults=(("files_errors", "1"),)),
+        Chapter("after-files", 5, "recovery", regimes=PIPELINE),
+        Chapter("auth", 8, "fault", regimes=PIPELINE, faults=(("auth_refresh", "on"),)),
+        Chapter("tail", 6, "unlabeled", regimes=PIPELINE),
+    ]
+
+
+def morning_chaos_chapters() -> list[Chapter]:
+    """60 minutes: the pipeline is held. Armed attempts draw. No fault rectangle."""
+    return [
+        Chapter("chaos", 60, "unlabeled", regimes=PIPELINE, regime_hold=True),
+    ]
+
+
+def morning_open_chapters() -> list[Chapter]:
+    """70 minutes: one labeled window with several low-rate mechanisms at once."""
+    return [
+        Chapter("morning", 15, "baseline", regimes=PIPELINE, regime_hold=True),
+        Chapter(
+            "open",
+            40,
+            "fault",
+            regimes=PIPELINE,
+            faults=(
+                ("queue_throttle", "0.08"),
+                ("poison", "0.02"),
+                ("deadlock", "0.08"),
+                ("disk", "0.25"),
+            ),
+            pulses=(("auth_refresh", "on", 18.0, 20.0),),
+        ),
+        Chapter("tail", 15, "unlabeled", regimes=PIPELINE),
+    ]
+
+
 def _sleep(minutes: float, label: str) -> None:
     end = time.time() + minutes * 60
     while (left := end - time.time()) > 0:
@@ -177,6 +259,8 @@ def _start_chapter(manifest: dict, chapter: Chapter, root: Path, stamp: datetime
         "regimes": {kind: value for kind, value in chapter.regimes},
         "ramp": list(chapter.ramp) if chapter.ramp else None,
         "wave": list(chapter.wave) if chapter.wave else None,
+        "regime_hold": chapter.regime_hold,
+        "pulses": [list(item) for item in chapter.pulses],
     })
     runs.write_manifest(manifest, root, make_latest=False)
 
@@ -201,6 +285,8 @@ def _remember_plan(manifest: dict, chapters: list[Chapter], root: Path) -> None:
             "regimes": {kind: value for kind, value in chapter.regimes},
             "ramp": list(chapter.ramp) if chapter.ramp else None,
             "wave": list(chapter.wave) if chapter.wave else None,
+            "regime_hold": chapter.regime_hold,
+            "pulses": [list(item) for item in chapter.pulses],
         })
         offset += chapter.minutes
     manifest["plan"] = plan
@@ -238,6 +324,9 @@ def run_scenario(
     set_fault: Callable[..., dict],
     steps: list[tuple[str, str]] = STEPS,
     profile: str = "default",
+    entropy_seed: int | None = None,
+    arm_entropy: Callable[[int], None] | None = None,
+    collect: Callable[..., object] | None = None,
 ) -> dict:
     """Drive the fault timeline and record it on a run manifest. ``sleep`` receives minutes."""
     if profile == "long":
@@ -270,6 +359,55 @@ def run_scenario(
                 "Module 3 lesson 2 will take ~{total:.0f} min. "
                 f"Start it with load already running, for example load-bg {DAY_BATCH_LOAD} 20 "
                 "with LOAD_SCRIPT=/scripts/load-day.js."
+            ),
+        )
+    if profile == "morning":
+        return _run_named(
+            chapters=morning_chapters(),
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            banner=(
+                "Module 4 lesson 1 will take ~{total:.0f} min. "
+                f"Start it with load already running, for example load-bg {MORNING_LOAD} 20 "
+                "with LOAD_SCRIPT=/scripts/load-morning.js, after up-morning."
+            ),
+        )
+    if profile == "morning-hops":
+        return _run_named(
+            chapters=morning_hops_chapters(),
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            banner=(
+                "Module 4 lesson 2 will take ~{total:.0f} min. "
+                f"Start it with load already running, for example load-bg {MORNING_HOPS_LOAD} 20 "
+                "with LOAD_SCRIPT=/scripts/load-morning.js, after up-morning."
+            ),
+        )
+    if profile == "morning-chaos":
+        return _run_chaos(
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            entropy_seed=entropy_seed,
+            arm_entropy=arm_entropy,
+            collect=collect,
+        )
+    if profile == "morning-open":
+        return _run_named(
+            chapters=morning_open_chapters(),
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            banner=(
+                "Module 4 lesson 3 will take ~{total:.0f} min. "
+                f"Start it with load already running, for example load-bg {MORNING_OPEN_LOAD} 20 "
+                "with LOAD_SCRIPT=/scripts/load-morning.js, after up-morning."
             ),
         )
     if profile != "default":
@@ -464,6 +602,161 @@ def _run_dependencies_long(
     return manifest
 
 
+def _chaos_owner_urls() -> list[tuple[str, str]]:
+    return [(name, os.getenv(env_name, default)) for name, env_name, default in CHAOS_OWNERS]
+
+
+def _fetch_owner_bins(base: str, since: int, close: bool) -> list[dict] | None:
+    try:
+        body = fault.call_at(
+            base, "/entropy/bins", method="GET", timeout=2.0,
+            since=since, close=1 if close else 0,
+        )
+    except SystemExit:
+        return None
+    if not body.get("entropy_on", True):
+        return None
+    return list(body.get("bins") or [])
+
+
+def _write_chaos_lines(path: Path, seen: set[int], grouped: dict[int, dict[str, dict | None]], owners: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        for stamp in sorted(grouped):
+            if stamp in seen:
+                continue
+            rows = grouped[stamp]
+            if any(owner not in rows for owner in owners):
+                continue
+            merged = merge_owner_payloads({owner: rows.get(owner) for owner in owners})
+            merged["t"] = datetime.fromtimestamp(stamp, timezone.utc).isoformat()
+            handle.write(json.dumps(merged) + "\n")
+            seen.add(stamp)
+
+
+def _start_chaos_collector(path: Path):
+    """Poll closed bins until the returned finisher runs one ``close=1``."""
+    seen: set[int] = set()
+    owners = _chaos_owner_urls()
+    names = [name for name, _base in owners]
+    stop = threading.Event()
+
+    def grouped(close: bool) -> dict[int, dict[str, dict | None]]:
+        found: dict[int, dict[str, dict | None]] = {}
+        for name, base in owners:
+            rows = _fetch_owner_bins(base, 0, close)
+            if rows is None:
+                continue
+            for row in rows:
+                found.setdefault(int(row["t"]), {})[name] = row
+        return found
+
+    def loop() -> None:
+        while not stop.wait(15):
+            _write_chaos_lines(path, seen, grouped(False), names)
+
+    thread = threading.Thread(target=loop, name="chaos-bins", daemon=True)
+    thread.start()
+
+    def finish() -> None:
+        stop.set()
+        thread.join(timeout=2)
+        # One close=1. A missing owner is a gap, not a skipped line and not zeros.
+        final = grouped(True)
+        forced: dict[int, dict[str, dict | None]] = {}
+        for stamp, rows in final.items():
+            forced[stamp] = {name: rows.get(name) for name in names}
+        _write_chaos_lines(path, seen, forced, names)
+
+    return finish
+
+
+def _run_chaos(
+    *,
+    runs_dir: Path,
+    sleep: Callable[[float, str], None],
+    now: Callable[[], datetime],
+    set_fault: Callable[..., dict],
+    entropy_seed: int | None,
+    arm_entropy: Callable[[int], None] | None,
+    collect: Callable[..., object] | None,
+) -> dict:
+    """One held pipeline. Draws start with the arm, not with a fault rectangle."""
+    chapters = morning_chaos_chapters()
+    manifest = runs.begin_scenario(runs_dir, now())
+    seed = new_seed() if entropy_seed is None else int(entropy_seed)
+    seed_hex = f"{seed:016x}"
+
+    def log(event: str) -> None:
+        stamp = now()
+        print(f"[{runs.local_iso(stamp)}] {event}")
+        runs.record_event(manifest, event, runs_dir, now=stamp)
+
+    _remember_plan(manifest, chapters, runs_dir)
+    load = manifest.get("load") or {}
+    if load.get("start"):
+        gap = now() - runs.parse_time(load["start"])
+        if gap.total_seconds() > 120:
+            print("[sre-scenario] load started more than 2 minutes before the scenario. The training window includes that quiet prefix.")
+    print("Module 4 bonus will take ~60 min. ")
+    print(
+        f"Start it with load already running, for example load-bg {MORNING_CHAOS_LOAD} 20 "
+        "with LOAD_SCRIPT=/scripts/load-morning.js, after up-morning."
+    )
+    print("Ctrl+C resets faults and disarms the draws.")
+    print(f"Recording {runs_dir / (manifest['run_id'] + '.json')}")
+    print(f"  {0:6.0f} min  chaos (60 min, unlabeled)")
+    bins_path = Path(runs_dir) / f"{manifest['run_id']}.entropy.jsonl"
+    manifest["entropy"] = {
+        "engine": "splitmix64-v1",
+        "seed": seed_hex,
+        "bins": str(bins_path).replace("\\", "/"),
+        "armed_at": None,
+        "disarmed_at": None,
+    }
+    runs.write_manifest(manifest, runs_dir, make_latest=False)
+    arm = arm_entropy if arm_entropy is not None else fault.arm_entropy
+    chapter = chapters[0]
+    finisher = None
+    try:
+        set_fault("reset")
+        _start_chapter(manifest, chapter, runs_dir, now())
+        log("chapter chaos start")
+        try:
+            arm(seed)
+        except Exception:
+            set_fault("reset")
+            raise
+        manifest["entropy"]["armed_at"] = runs.iso(now())
+        runs.write_manifest(manifest, runs_dir, make_latest=False)
+        log(f"entropy seed={seed_hex} armed")
+        set_fault("pipeline", "on")
+        log("regime pipeline=on hold")
+        if collect is None:
+            finisher = _start_chaos_collector(bins_path)
+        else:
+            returned = collect(manifest, runs_dir)
+            finisher = returned if callable(returned) else None
+        sleep(chapter.minutes, chapter.name)
+        if finisher is not None:
+            finisher()
+        set_fault("reset")
+        manifest["entropy"]["disarmed_at"] = runs.iso(now())
+        runs.write_manifest(manifest, runs_dir, make_latest=False)
+        log("regime pipeline OFF")
+        _end_chapter(manifest, runs_dir, now())
+        log("chapter chaos end")
+        log("scenario done")
+    except KeyboardInterrupt:
+        if finisher is not None:
+            finisher()
+        _end_chapter(manifest, runs_dir, now())
+        set_fault("reset")
+        log("interrupted - faults reset")
+        raise
+    return manifest
+
+
 def _run_named(
     *,
     chapters: list[Chapter],
@@ -502,6 +795,46 @@ def _run_named(
     return manifest
 
 
+def _pulse_off(value: str) -> str:
+    try:
+        float(value)
+    except ValueError:
+        return "off"
+    return "0"
+
+
+def _play_pulses(
+    chapter: Chapter,
+    sleep: Callable[[float, str], None],
+    set_fault: Callable[..., dict],
+    log: Callable[[str], None],
+    active: list[str],
+) -> None:
+    """Sleep through the chapter, turning each pulse on and off at its minute marks."""
+    marks: list[tuple[float, int, str, str]] = []
+    for kind, value, start, end in chapter.pulses:
+        marks.append((float(start), 0, kind, value))
+        marks.append((float(end), 1, kind, _pulse_off(value)))
+    marks.sort()
+    cursor = 0.0
+    for minute, action, kind, value in marks:
+        minute = min(max(minute, cursor), chapter.minutes)
+        pause = minute - cursor
+        if pause > 0:
+            sleep(pause, chapter.name)
+            cursor = minute
+        set_fault(kind, value)
+        if action == 0:
+            log(f"fault {kind}={value} ON")
+            if kind not in active:
+                active.append(kind)
+        else:
+            log(f"fault {kind}={value}")
+    tail = chapter.minutes - cursor
+    if tail > 0:
+        sleep(tail, chapter.name)
+
+
 def _play_chapter(
     chapter: Chapter,
     manifest: dict,
@@ -519,7 +852,10 @@ def _play_chapter(
     active_regimes: list[str] = []
     for kind, value in chapter.regimes:
         set_fault(kind, value)
-        log(f"regime {kind}={value} ON")
+        if chapter.regime_hold:
+            log(f"regime {kind}={value} hold")
+        else:
+            log(f"regime {kind}={value} ON")
         active_regimes.append(kind)
     active: list[str] = []
     for kind, value in chapter.faults:
@@ -546,6 +882,8 @@ def _play_chapter(
             sleep(pause, f"{chapter.name} {stepped}")
         if stepped not in active:
             active.append(stepped)
+    elif chapter.pulses:
+        _play_pulses(chapter, sleep, set_fault, log, active)
     else:
         sleep(chapter.minutes, chapter.name)
     if chapter.stop_leak:
@@ -565,9 +903,13 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sre-scenario", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument(
         "--profile",
-        choices=["default", "long", "dependencies", "dependencies-long", "day", "day-batch"],
+        choices=[
+            "default", "long", "dependencies", "dependencies-long", "day", "day-batch",
+            "morning", "morning-hops", "morning-open", "morning-chaos",
+        ],
         default="default",
     )
+    p.add_argument("--seed", default=None, help="chaos profile only: 16 hex chars, or a decimal integer")
     p.add_argument("--baseline-min", type=float, default=10)
     p.add_argument("--fault-min", type=float, default=3)
     p.add_argument("--gap-min", type=float, default=3)
@@ -589,6 +931,7 @@ def main(argv: list[str] | None = None) -> int:
             now=runs.utcnow,
             set_fault=set_fault,
             profile=a.profile,
+            entropy_seed=None if a.seed is None else _parse_seed(a.seed),
         )
     except KeyboardInterrupt:
         return 0
@@ -619,9 +962,64 @@ def main(argv: list[str] | None = None) -> int:
             f"  uv run sre-pca --run {run_id} --train-chapters batch-1,batch-2 "
             "--reports-dir reports/module3-batch-model"
         )
+    elif a.profile == "morning":
+        run_id = manifest["run_id"]
+        print(
+            f"Now analyze it:  uv run sre-pca --run {run_id} --features morning-user "
+            "--reports-dir reports/module4-morning-user"
+        )
+        print(
+            f"  uv run sre-pca --run {run_id} --features morning --train-chapters batch "
+            "--reports-dir reports/module4-morning-job"
+        )
+    elif a.profile == "morning-hops":
+        run_id = manifest["run_id"]
+        print(
+            f"Now analyze it:  uv run sre-pca --run {run_id} --features morning-user "
+            "--reports-dir reports/module4-hops-user"
+        )
+        print(
+            f"  uv run sre-pca --run {run_id} --features morning "
+            "--reports-dir reports/module4-hops"
+        )
+    elif a.profile == "morning-open":
+        run_id = manifest["run_id"]
+        print(
+            f"Now analyze it:  uv run sre-pca --run {run_id} --features morning-user "
+            "--reports-dir reports/module4-open-user"
+        )
+        print(
+            f"  uv run sre-pca --run {run_id} --features morning "
+            "--reports-dir reports/module4-open"
+        )
+    elif a.profile == "morning-chaos":
+        run_id = manifest["run_id"]
+        print(f"Seed {manifest.get('entropy', {}).get('seed')}")
+        print(
+            f"Now analyze it:  uv run sre-pca --run {run_id} --features morning-user "
+            "--reports-dir reports/module4-chaos-user"
+        )
+        print(
+            f"  uv run sre-pca --run {run_id} --features morning "
+            "--reports-dir reports/module4-chaos"
+        )
+        print(
+            "  uv run sre-chaos-judge --run "
+            f"{run_id} --user-dir reports/module4-chaos-user "
+            "--morning-dir reports/module4-chaos --reports-dir reports/module4-chaos-judge"
+        )
     else:
         print(f"Now analyze it:  uv run sre-pca --run {manifest['run_id']}")
     return 0
+
+
+def _parse_seed(text: str) -> int:
+    raw = text.strip().lower()
+    if raw.startswith("0x"):
+        return int(raw, 16)
+    if len(raw) == 16 and all(char in "0123456789abcdef" for char in raw):
+        return int(raw, 16)
+    return int(raw, 10)
 
 
 if __name__ == "__main__":
