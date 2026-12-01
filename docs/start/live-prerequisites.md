@@ -144,3 +144,5 @@ Before generating traffic:
 - You know which stack the lesson uses.
 
 Continue with [the live quick start](quickstart.md).
+
+After setup, use [the technology stack guide](../technology-stack/README.md) to understand the containers, services, telemetry, Python package, and reports.

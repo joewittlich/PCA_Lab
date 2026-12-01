@@ -25,6 +25,8 @@ The result should support an explanation, not assume that a crossing of the thre
 
 Before the lesson, complete [live prerequisites](../../start/live-prerequisites.md). Use [the glossary](../../concepts/glossary.md) if a measurement or artifact name is unfamiliar.
 
+For a concise evidence card, use [the Module 1 learner walkthrough](../../start/learner-walkthrough.md).
+
 Commands below are paired. Use the left column on macOS, Linux, or WSL, and the right column in Windows PowerShell.
 
 ## 1. Start the stack

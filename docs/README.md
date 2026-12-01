@@ -11,6 +11,8 @@ PCA Lab teaches SRE investigation with live service measurements, PCA, reconstru
 | Explain the first live result | [PCA for a new SRE](modules/01-one-service/en-US/pca-method.md) |
 | Understand the reports | [Report anatomy](reports/report-anatomy.md) |
 | Learn the lab's terminology | [Glossary](concepts/glossary.md) |
+| Understand the infrastructure | [Technology stack](technology-stack/README.md) |
+| Walk through Module 1 as a learner or facilitator | [Module 1 learner walkthrough](start/learner-walkthrough.md) |
 | Find a command or recover from an error | [Command reference](reference/commands.md) and [Troubleshooting](reference/troubleshooting.md) |
 
 If you are not sure which experience fits, use [Choose an experience](start/choose-an-experience.md).

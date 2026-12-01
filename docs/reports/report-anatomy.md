@@ -27,7 +27,7 @@ reports/runs/<run_id>.json
 What it shows:
 
 - Load start and planned or actual end
-- Scenario start and end
+- `scenario` start and end
 - Fault or regime events
 - Named chapter intervals
 - The UTC run ID
@@ -58,6 +58,7 @@ Important fields include:
 - `k`
 - `threshold`
 - `features`
+- `train_chapters`
 - `detection`
 - `chapters`
 - `fault_intervals`

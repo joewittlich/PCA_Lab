@@ -6,6 +6,8 @@ Both lessons use the same demo service, the original 11 [features](../../concept
 
 Before a live lesson, complete [live prerequisites](../../start/live-prerequisites.md). Use [Choose an experience](../../start/choose-an-experience.md) if you need the browser-only or synthetic alternative.
 
+Use [the Module 1 learner walkthrough](../../start/learner-walkthrough.md) if you are facilitating or want a single evidence checklist.
+
 ## Lessons
 
 | Lesson | Time | Learner question | Command |

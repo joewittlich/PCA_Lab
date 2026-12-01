@@ -1,0 +1,31 @@
+name: Documentation checks
+
+on:
+  push:
+    paths:
+      - "README.md"
+      - "docs/**"
+      - "src/**/*.md"
+      - "tests/test_documentation.py"
+  pull_request:
+    paths:
+      - "README.md"
+      - "docs/**"
+      - "src/**/*.md"
+      - "tests/test_documentation.py"
+
+jobs:
+  markdown:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Run documentation checks
+        run: uv run --locked pytest -q tests/test_documentation.py

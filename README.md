@@ -16,6 +16,7 @@ Choose the shortest path that matches your goal:
 - **Choose from all learning options:** [Documentation home](docs/README.md)
 - **Understand PCA and reconstruction error:** [PCA for a new SRE](docs/modules/01-one-service/en-US/pca-method.md)
 - **Read a result:** [Report anatomy](docs/reports/report-anatomy.md)
+- **Understand the infrastructure:** [Technology stack](docs/technology-stack/README.md)
 
 ## Two passes through a result
 
