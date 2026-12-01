@@ -1,0 +1,160 @@
+# Module 4 stack. Use with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.morning.yml up -d --build
+# Module 1 `up` does not read this file. Bring module 1 or module 2 down first.
+
+services:
+  auth:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    image: sre-pca-lab/auth:local
+    container_name: auth
+    ports:
+      - "${AUTH_PORT:-8020}:8000"
+    restart: unless-stopped
+
+  queue:
+    build:
+      context: .
+      dockerfile: services/queue/Dockerfile
+    image: sre-pca-lab/queue:local
+    container_name: queue
+    ports:
+      - "${QUEUE_PORT:-8021}:8000"
+    restart: unless-stopped
+
+  batch:
+    build:
+      context: .
+      dockerfile: services/batch/Dockerfile
+    image: sre-pca-lab/batch:local
+    container_name: batch
+    environment:
+      QUEUE_URL: http://queue:8000
+      BATCH_INTERVAL_S: "${BATCH_INTERVAL_S:-0.05}"
+      BATCH_SPIN_S: "${BATCH_SPIN_S:-0.012}"
+    ports:
+      - "${BATCH_PORT:-8022}:8000"
+    depends_on:
+      queue:
+        condition: service_healthy
+    restart: unless-stopped
+
+  store:
+    build:
+      context: .
+      dockerfile: services/store/Dockerfile
+    image: sre-pca-lab/store:local
+    container_name: store
+    ports:
+      - "${STORE_PORT:-8023}:8000"
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    image: sre-pca-lab/worker:local
+    container_name: worker
+    environment:
+      QUEUE_URL: http://queue:8000
+      STORE_URL: http://store:8000
+    ports:
+      - "${WORKER_PORT:-8024}:8000"
+    depends_on:
+      queue:
+        condition: service_healthy
+      store:
+        condition: service_healthy
+    restart: unless-stopped
+
+  files:
+    build:
+      context: .
+      dockerfile: services/files/Dockerfile
+    image: sre-pca-lab/files:local
+    container_name: files
+    ports:
+      - "${FILES_PORT:-8025}:8000"
+    restart: unless-stopped
+
+  sync:
+    build:
+      context: .
+      dockerfile: services/sync/Dockerfile
+    image: sre-pca-lab/sync:local
+    container_name: sync
+    environment:
+      STORE_URL: http://store:8000
+      FILES_URL: http://files:8000
+      AUTH_URL: http://auth:8000
+    ports:
+      - "${SYNC_PORT:-8026}:8000"
+    depends_on:
+      store:
+        condition: service_healthy
+      files:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    restart: unless-stopped
+
+  catalog:
+    build:
+      context: .
+      dockerfile: services/catalog/Dockerfile
+    image: sre-pca-lab/catalog:local
+    container_name: catalog
+    environment:
+      STORE_URL: http://store:8000
+      BATCH_URL: http://batch:8000
+      AUTH_URL: http://auth:8000
+    ports:
+      - "${CATALOG_PORT:-8027}:8000"
+    depends_on:
+      store:
+        condition: service_healthy
+      batch:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    restart: unless-stopped
+
+  checkout:
+    build:
+      context: .
+      dockerfile: services/checkout/Dockerfile
+    image: sre-pca-lab/checkout:local
+    container_name: checkout
+    environment:
+      STORE_URL: http://store:8000
+      FILES_URL: http://files:8000
+      AUTH_URL: http://auth:8000
+    ports:
+      - "${CHECKOUT_PORT:-8028}:8000"
+    depends_on:
+      store:
+        condition: service_healthy
+      files:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus/prometheus.morning.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+      - --web.enable-admin-api
+
+  k6:
+    environment:
+      CATALOG_URL: http://catalog:8000
+      CHECKOUT_URL: http://checkout:8000
+    depends_on:
+      catalog:
+        condition: service_healthy
+      checkout:
+        condition: service_healthy

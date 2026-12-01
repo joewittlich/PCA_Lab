@@ -26,6 +26,7 @@ dev = ["pytest>=8", "nbclient>=0.10", "nbformat>=5.10", "ruff>=0.6"]
 sre-pca = "sre_pca.cli:main"
 sre-fault = "sre_pca.fault:main"
 sre-scenario = "sre_pca.scenario:main"
+sre-chaos-judge = "sre_pca.chaos_judge:main"
 sre-pca-exporter = "sre_pca.exporter:main"
 
 [build-system]

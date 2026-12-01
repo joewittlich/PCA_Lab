@@ -163,6 +163,34 @@ Lesson 1 is a quiet level and a busy level, with no injected errors. Lesson 2 ru
 | Model of the healthy job | `./scripts/lab.sh analyze --source prometheus --run latest --train-chapters batch-1,batch-2 --reports-dir reports/module3-batch-model` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --train-chapters batch-1,batch-2 --reports-dir reports/module3-batch-model` |
 | Stop the load | `./scripts/lab.sh load-stop` | `.\scripts\lab.ps1 load-stop` |
 
+## Module 4: the morning
+
+A start-of-day pipeline: one batch thread, a queue, a worker, an internal store, a sync into a black-box store, and two user-facing apps. The page is [docs/modules/04-morning/README.md](docs/modules/04-morning/README.md). Bring the module 1 or module 2 stack down first. The load script is `load/load-morning.js`. Set `LOAD_SCRIPT` only for that load command. `--features app` scores the idle demo app. These commands pass `morning-user` or `morning`.
+
+| Lesson 1 | macOS / Linux | Windows PowerShell |
+|---|---|---|
+| Start the morning stack | `./scripts/lab.sh up-morning` | `.\scripts\lab.ps1 up-morning` |
+| Load, then leave it | `LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 70m 20` | `$env:LOAD_SCRIPT = "/scripts/load-morning.js"; .\scripts\lab.ps1 load-bg 70m 20; Remove-Item Env:LOAD_SCRIPT` |
+| Scenario | `./scripts/lab.sh scenario --profile morning` | `.\scripts\lab.ps1 scenario --profile morning` |
+| User series, quiet baseline | `./scripts/lab.sh analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-morning-user` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-morning-user` |
+| Model of the healthy job | `./scripts/lab.sh analyze --source prometheus --run latest --features morning --train-chapters batch --reports-dir reports/module4-morning-job` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning --train-chapters batch --reports-dir reports/module4-morning-job` |
+| Stop the load | `./scripts/lab.sh load-stop` | `.\scripts\lab.ps1 load-stop` |
+
+| Lesson 2 | macOS / Linux | Windows PowerShell |
+|---|---|---|
+| Load, then leave it | `LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 80m 20` | `$env:LOAD_SCRIPT = "/scripts/load-morning.js"; .\scripts\lab.ps1 load-bg 80m 20; Remove-Item Env:LOAD_SCRIPT` |
+| Scenario | `./scripts/lab.sh scenario --profile morning-hops` | `.\scripts\lab.ps1 scenario --profile morning-hops` |
+| User series | `./scripts/lab.sh analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-hops-user` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-hops-user` |
+| User series plus hops | `./scripts/lab.sh analyze --source prometheus --run latest --features morning --reports-dir reports/module4-hops` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning --reports-dir reports/module4-hops` |
+
+| Lesson 3 | macOS / Linux | Windows PowerShell |
+|---|---|---|
+| Load, then leave it | `LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 100m 20` | `$env:LOAD_SCRIPT = "/scripts/load-morning.js"; .\scripts\lab.ps1 load-bg 100m 20; Remove-Item Env:LOAD_SCRIPT` |
+| Scenario | `./scripts/lab.sh scenario --profile morning-open` | `.\scripts\lab.ps1 scenario --profile morning-open` |
+| User series | `./scripts/lab.sh analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-open-user` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-open-user` |
+| User series plus hops | `./scripts/lab.sh analyze --source prometheus --run latest --features morning --reports-dir reports/module4-open` | `.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning --reports-dir reports/module4-open` |
+| Stop this stack | `./scripts/lab.sh down-morning` | `.\scripts\lab.ps1 down-morning` |
+
 The first `up` downloads about 1.5 GB of images and builds the app, so it takes a few minutes. `status` should then show
 every Prometheus target as `up`. `load` records `reports/runs/<run_id>.json`, and the scenario completes that file.
 `./scripts/lab.sh test-short` (PowerShell: `.\scripts\lab.ps1 test-short`) runs a live five-minute check of the same path
@@ -376,11 +404,22 @@ config/grafana/          provisioned datasource + dashboard
 docs/modules/01-one-service/  module 1: lesson 1 single faults, lesson 2 combined faults
 docs/modules/02-dependencies/ module 2: where the cause sits, then the retry wave and the breaker
 docs/modules/03-regimes/ module 3: a busy healthy day, then a repeated job
+docs/modules/04-morning/ module 4: a start-of-day pipeline and three lessons
 services/db/             module 2 database mock, started only by up-dependencies
 services/external/       module 2 black box, started only by up-dependencies
+services/auth/           module 4 token service, started only by up-morning
+services/queue/          module 4 in-memory queue
+services/batch/          module 4 morning producer
+services/worker/         module 4 queue consumer
+services/store/          module 4 internal store
+services/sync/           module 4 upsert caller
+services/files/          module 4 black-box store
+services/catalog/        module 4 user-facing reader
+services/checkout/       module 4 user-facing reader of both stores
 docs/first-on-call/      offline reading of the same method, facilitator guide, and recorded evidence
 load/load.js             k6 load profile (module 1 and module 2)
 load/load-day.js         module 3 load profile; set LOAD_SCRIPT=/scripts/load-day.js
+load/load-morning.js     module 4 load profile; set LOAD_SCRIPT=/scripts/load-morning.js
 notebooks/               starter notebook (+ generator script)
 src/sre_pca/             core.py (PCA logic), prom.py (Prometheus API), synthetic.py, plots.py,
                          cli.py (sre-pca), fault.py (sre-fault), scenario.py (sre-scenario),

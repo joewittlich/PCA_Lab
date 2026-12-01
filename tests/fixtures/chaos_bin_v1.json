@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "t": "2026-12-01T18:00:00+00:00",
+  "gap": [],
+  "user_n": {"catalog": 100, "checkout": 40},
+  "user_status": {
+    "catalog": {"200": 98, "401": 0, "404": 0, "429": 0, "500": 2, "502": 0, "503": 0},
+    "checkout": {"200": 40, "401": 0, "404": 0, "429": 0, "500": 0, "502": 0, "503": 0}
+  },
+  "user_hist": {
+    "bounds": [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+    "catalog": [40, 30, 15, 8, 4, 2, 1, 0, 0, 0, 0],
+    "checkout": [20, 10, 5, 3, 1, 1, 0, 0, 0, 0, 0]
+  },
+  "latest_404": 0,
+  "store_read_status": {"200": 138, "404": 0, "500": 2, "503": 0},
+  "checkout_files_final": {"200": 40, "404": 0, "429": 0, "502": 0, "absorbed": 0},
+  "publish": {"ok": 20, "throttle": 0, "absorbed": 0, "gave_up": 0},
+  "worker": {"skips": 0, "poison_nack": 0, "write_fail_nack": 0, "ack": 20},
+  "dlq": 0,
+  "disk_read_s_max": 0.0,
+  "pool_wait_s_max": 0.0,
+  "files_upsert": {"500": 0, "429": 0, "404": 0, "absorbed": 0, "gave_up": 0},
+  "auth": {"issue_fail": 0, "refresh_fail": 0, "refresh_ok": 0},
+  "queue_depth_end": 0
+}
