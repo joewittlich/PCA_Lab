@@ -4,7 +4,26 @@ One complete lab session: start the stack, drive steady traffic, inject the scri
 
 This is the first lesson of [Module 1](README.md). Lesson 2, the three-hour run, comes after it.
 
-You need two terminals, both in the repository root. Docker is running, and either `uv` or a project `.venv` is already installed. First-time machine setup is in the README, section 1.
+## The question
+
+How do one-service latency, CPU, and error faults appear in the raw measurements and in reconstruction error?
+
+The result should support an explanation, not assume that a crossing of the threshold identifies a root cause.
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | Module 1 core stack |
+| Dashboard | **SRE PCA Lab - Demo App** |
+| Load | `40m 20` |
+| Scenario | `scenario` |
+| Feature set | `app`, the original 11 descriptors |
+| Analysis | `analyze --source prometheus --run latest` |
+| Report directory | `reports/` |
+| Stop | `load-stop`, then `down` |
+
+Before the lesson, complete [live prerequisites](../../start/live-prerequisites.md). Use [the glossary](../../concepts/glossary.md) if a measurement or artifact name is unfamiliar.
 
 Commands below are paired. Use the left column on macOS, Linux, or WSL, and the right column in Windows PowerShell.
 
@@ -105,6 +124,8 @@ Training uses the loaded stretch up to two minutes before the first fault. That 
 
 The command keeps enough components to explain 90% of baseline variance and sets the anomaly threshold at the 0.99 quantile of baseline reconstruction error.
 
+Use [Report anatomy](../../reports/report-anatomy.md) to map each artifact to the evidence it supports.
+
 ## 6. Make two passes through the report
 
 ### First pass: observe and ask
@@ -176,6 +197,16 @@ Stop the stack when you are done. This keeps Prometheus and Grafana data for a l
 ```powershell
 .\scripts\lab.ps1 down
 ```
+
+## When you are done
+
+You are complete when you can:
+
+- Point to one local timestamp and one raw measurement with units.
+- Explain how the analysis chose its baseline.
+- State that the model kept enough components to explain about 90% of baseline variance.
+- State that a sample is flagged when reconstruction error exceeds the 99th-percentile baseline threshold.
+- Say what the score adds to the raw measurement and what remains uncertain.
 
 ## Shorter session (about 25 minutes)
 

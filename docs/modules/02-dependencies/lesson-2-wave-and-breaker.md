@@ -2,6 +2,24 @@
 
 This is the second lesson of [Module 2](README.md). Run it after [lesson 1](lesson-1-where-it-sits.md). Module 1's `--profile long` stays as it is. This lesson does not repeat the scan, the lock, or the black box.
 
+## The learner question
+
+What changes when a database error wave uses retries, and when the later breaker returns errors quickly without waiting?
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | Rebuild with `up-dependencies` |
+| Dashboard | **SRE PCA Lab - Dependencies** |
+| Load | `load-bg 2h30m 20` |
+| Scenario | `scenario --profile dependencies-long` |
+| Comparisons | `--features app` and `--features dependencies` |
+| Report directories | `reports/module2-long-app/` and `reports/module2-long/` |
+| Stop | `load-stop`, then `down-dependencies` |
+
+Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
 The question is what failing fast changes. In module 1, retries plus a downstream timeout held requests until the service was at about 100% HTTP 5xx, latency near 1.5 seconds, and in-flight above 30, with app CPU still low. Here the fault is the database. One chapter lets retries run. A later chapter turns the breaker on and leaves it on until that chapter ends.
 
 In-flight requests are requests the app has started and not finished. The column name in the report is `inflight`.

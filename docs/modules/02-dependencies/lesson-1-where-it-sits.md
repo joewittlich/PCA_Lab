@@ -2,6 +2,24 @@
 
 This is the first lesson of [Module 2](README.md). Module 1 stays as it is. This lesson adds a database and a black box, then asks where the cause shows up.
 
+## The learner question
+
+How do database and external dependency faults appear in app, database, and caller-side measurements?
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | `up-dependencies` |
+| Dashboard | **SRE PCA Lab - Dependencies** |
+| Load | `load 50m 20` |
+| Scenario | `scenario --profile dependencies` |
+| Comparisons | `--features app` and `--features dependencies` |
+| Report directories | `reports/module2-short-app/` and `reports/module2-short/` |
+| Stop | `down-dependencies` |
+
+Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
 The database is a small mock. A scan is a slow query whose time follows a table size. A lock holds pool slots so later callers wait. The external service is a black box. The external series in the fit are measured on the demo app, from the caller's side.
 
 In-flight requests are requests the app has started and not finished. The column name in the report is `inflight`.

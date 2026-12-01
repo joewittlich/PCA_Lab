@@ -2,6 +2,24 @@
 
 This is the second lesson of [Module 3](README.md). Run it after [lesson 1](lesson-1-busy-day.md). The stack is still the module 1 stack.
 
+## The learner question
+
+When is a repeated scheduled job ordinary, and when does the same job with error responses become incident-like?
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | Module 1 core stack |
+| Dashboard | **SRE PCA Lab - Demo App** |
+| Load | `LOAD_SCRIPT=/scripts/load-day.js ./scripts/lab.sh load-bg 2h30m 20` |
+| Scenario | `scenario --profile day-batch` |
+| Comparisons | Manifest baseline and `--train-chapters batch-1,batch-2` |
+| Report directories | `reports/module3-batch/` and `reports/module3-batch-model/` |
+| Stop | `load-stop`, then `down` if finished |
+
+Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
 The question is when a repeated burst is the job, and when that job is ill. The day envelope runs once: quiet, then busy, then quiet. On the quiet level, the same burn runs twice with no injected errors. A later chapter runs that burn and returns HTTP 500s for about 20% of requests. The opening quiet is the manifest baseline. A second fit trains on the two healthy jobs.
 
 The burn is one background thread. It is not the CPU fault, and it does not publish `demo_fault_active`. App CPU is `app_cpu`, in cores. Error ratio is the fraction of responses that are HTTP 5xx.

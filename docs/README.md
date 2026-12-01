@@ -50,3 +50,7 @@ Module 1 is the recommended first live module. The recorded first-on-call exerci
 - [Troubleshooting](reference/troubleshooting.md)
 - [Analysis package guide](../src/sre_pca/README.md)
 - [Repository README](../README.md)
+
+## Contributing
+
+- [Live lesson template](contributing/lesson-template.md)

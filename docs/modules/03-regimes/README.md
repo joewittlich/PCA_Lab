@@ -1,8 +1,23 @@
 # Module 3: regimes
 
-Both lessons run on the module 1 stack: one service, the original 11 descriptors, and the **SRE PCA Lab** dashboard. The load script for this module is `load/load-day.js`. A plain `load` still runs `load/load.js`.
+## The learner question
 
-Bring the dependency stack down before the first `up` if it is what is running. Leave the module 1 stack up between the lessons. Run `up` again before lesson 1 so the app image has the arrival scale and the batch burn.
+When is a healthy change in arrival rate or repeated job ordinary, and when does it look incident-like?
+
+Both lessons run on the Module 1 stack: one service, the original 11 [features](../../concepts/glossary.md), and the **SRE PCA Lab** dashboard. The load script is `load/load-day.js`; a plain `load` still uses `load/load.js`.
+
+Before starting, complete [live prerequisites](../../start/live-prerequisites.md). Bring the dependency stack down before `up`. Leave the Module 1 stack up between lessons and rebuild it before each lesson when the app behavior changed.
+
+## Run card
+
+| Setting | Module 3 value |
+|---|---|
+| Stack | Module 1 core stack |
+| Dashboard | **SRE PCA Lab - Demo App** |
+| Load script | `load/load-day.js` |
+| Feature set | `app` |
+| Report directories | `reports/module3-day-*` or `reports/module3-batch*` |
+| Stop | `load-stop`, then `down` |
 
 | Lesson | Time | Command | What you practice |
 |---|---|---|---|

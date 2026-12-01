@@ -2,6 +2,24 @@
 
 This is the first lesson of [Module 4](README.md). The question is when the batch is the morning's work, and when a consumer that stops acknowledging turns that work into an incident.
 
+## The learner question
+
+When is the morning batch ordinary, and when does a consumer that stops acknowledging turn it into an incident?
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | `up-morning` |
+| Dashboard | **SRE PCA Lab - Morning** |
+| Load | `LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 70m 20` |
+| Scenario | `scenario --profile morning` |
+| Comparisons | `morning-user` with manifest baseline and `morning` with `--train-chapters batch` |
+| Report directories | `reports/module4-morning-user/` and `reports/module4-morning-job/` |
+| Stop | `load-stop`, then `down-morning` if finished |
+
+Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
 User request rate is `user_req_rate`, in requests per second, summed across catalog and checkout. Queue depth is `queue_depth`, in messages waiting to be delivered. The dashboard **SRE PCA Lab - Morning** plots both. Its clock is the local time on this computer. The run id stays the id the scenario prints. In-flight on that dashboard is the raw gauge. The report column `user_inflight` is the one-minute average.
 
 The **SRE PCA Lab - Demo App** board receives none of this load. Leave it. `--features app` scores that idle service. This lesson does not use it.

@@ -2,6 +2,24 @@
 
 This is the first lesson of [Module 3](README.md). Module 1 and module 2 stay as they are. This lesson stays on one service.
 
+## The learner question
+
+When does a busier healthy stretch look incident-like, and what changes after removing the repeating envelope?
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | Module 1 core stack |
+| Dashboard | **SRE PCA Lab - Demo App** |
+| Load | `LOAD_SCRIPT=/scripts/load-day.js ./scripts/lab.sh load-bg 1h40m 20` |
+| Scenario | `scenario --profile day` |
+| Comparisons | Manifest baseline and `deseason stl --period 120` |
+| Report directories | `reports/module3-day/` and `reports/module3-day-deseason/` |
+| Stop | `load-stop`, then `down` if finished |
+
+Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
 The question is when a busier healthy stretch looks like an incident. The 5-minute sine from module 1 stays. Under it, arrivals sit at the usual level, then at four times that level, then back. Nothing in this lesson returns HTTP 500s on purpose.
 
 Request rate is `req_rate`, in requests per second. The dashboard **SRE PCA Lab** plots that rate. Its clock is the local time on this computer. The run id stays the id the scenario prints. In-flight on that dashboard is the raw gauge. The report column `inflight` is the one-minute average.

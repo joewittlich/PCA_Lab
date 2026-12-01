@@ -1,13 +1,34 @@
 # Module 1: one service
 
-Both lessons run on the same demo service, the same 11 descriptors, the same Grafana dashboard, and `analyze --run latest`. Lesson 1 uses the default scenario. Lesson 2 uses `--profile long`. Later modules add a new profile and leave these two alone.
+Module 1 asks how PCA reconstruction error changes a first investigation of one demo service.
 
-Machine setup, ports, and how a manifest selects the analysis window stay in the repository README.
+Both lessons use the same demo service, the original 11 [features](../../concepts/glossary.md), the **SRE PCA Lab - Demo App** Grafana dashboard, and `analyze --run latest`. Lesson 1 uses the default scenario. Lesson 2 uses `--profile long`.
 
-| Lesson | Time | Command | What you practice |
+Before a live lesson, complete [live prerequisites](../../start/live-prerequisites.md). Use [Choose an experience](../../start/choose-an-experience.md) if you need the browser-only or synthetic alternative.
+
+## Lessons
+
+| Lesson | Time | Learner question | Command |
 |---|---|---|---|
-| [1. Single faults](lesson-1-single-faults.md) | about 40 minutes | `scenario` | One labeled fault at a time, then a report on that recorded window |
-| [2. Combined faults](lesson-2-combined.md) | 3 hours of scenario, 3.5 hours of load | `scenario --profile long` | The same three faults, then retries, a downstream timeout, and a leak that stays |
+| [1. Single faults](lesson-1-single-faults.md) | About 40 minutes | When does one fault create an unusual combination of readings? | `scenario` |
+| [2. Combined faults](lesson-2-combined.md) | 3 hours of scenario, 3.5 hours of load | How do retries, timeout, recovery, and memory state change the explanation? | `scenario --profile long` |
+
+## Run card
+
+| Setting | Module 1 value |
+|---|---|
+| Stack | Module 1 core stack |
+| Start | `./scripts/lab.sh up` or `.\scripts\lab.ps1 up` |
+| Load script | `load/load.js` |
+| Dashboard | **SRE PCA Lab - Demo App** |
+| Feature set | `app` |
+| Report directory | `reports/` for lesson 1; `reports/long-run/` for lesson 2 |
+| Run context | `reports/runs/<run_id>.json` |
+| Result data | `scores.csv` and `summary.json` |
+| Stop load | `load-stop` |
+| Stop stack | `down` |
+
+Grafana and the learner-facing lesson use local computer time. Run IDs and saved JSON retain UTC timestamps.
 
 ## Follow one result from Grafana to the report and back
 
@@ -17,4 +38,14 @@ Machine setup, ports, and how a manifest selects the analysis window stay in the
 
 Use the combined faults lab to repeat this with a quiet gap and a fault chapter. Check the baseline rule and the chapter times. Explain why a change in the flag count might change your view of the detector or the service.
 
-If you are working without Docker, follow the same steps with the [recorded on-call exercise](../../first-on-call/en-US/index.html). After you can explain a result, use [From a PCA experiment to an on-call tool](en-US/pca-mlops.md) to decide which checks a team could automate.
+## When you are done
+
+- You can point to a timestamp and one raw measurement with units.
+- You can explain the training baseline and the 90% variance / 99th-percentile threshold at a basic level.
+- You can say what the reconstruction score adds beyond the raw metric.
+- You can identify one uncertainty and one next check.
+- You can distinguish a missed flag or surprising score from an unsupported root-cause claim.
+
+Use [Report anatomy](../../reports/report-anatomy.md) to map each artifact to the evidence it supports. Use [Troubleshooting](../../reference/troubleshooting.md) if a stack, run window, or report is missing.
+
+If you are working without Docker, follow the [recorded on-call exercise](../../first-on-call/en-US/index.html). After you can explain a result, use [From a PCA experiment to an on-call tool](en-US/pca-mlops.md) to decide which checks a team could automate.
