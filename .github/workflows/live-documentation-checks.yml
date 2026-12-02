@@ -1,0 +1,30 @@
+name: Live documentation checks
+
+on:
+  workflow_dispatch:
+
+jobs:
+  live-module1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python and dependencies
+        run: |
+          uv python install 3.12
+          uv sync
+
+      - name: Start Module 1 stack
+        run: ./scripts/lab.sh up
+
+      - name: Run live five-minute lesson smoke
+        run: uv run pytest -q -m short_run
+
+      - name: Stop Module 1 stack
+        if: always()
+        run: ./scripts/lab.sh down

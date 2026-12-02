@@ -344,6 +344,26 @@ def test_html_live_lessons_match_the_browser_parity_gate():
             assert text.count("Stop and preserve") <= 1, lesson_name
 
 
+def test_live_html_browser_structure():
+    module_dirs = (
+        ROOT / "docs" / "modules" / "01-one-service",
+        ROOT / "docs" / "modules" / "02-dependencies",
+        ROOT / "docs" / "modules" / "03-regimes",
+        ROOT / "docs" / "modules" / "04-morning",
+    )
+
+    for module_dir in module_dirs:
+        for html in module_dir.glob("*.html"):
+            text = html.read_text(encoding="utf-8")
+            assert '<meta name="viewport"' in text, html.relative_to(ROOT)
+            assert '<a class="skip"' in text, html.relative_to(ROOT)
+            assert '<link rel="stylesheet" href="../lesson.css">' in text, html.relative_to(ROOT)
+            assert "<nav" in text, html.relative_to(ROOT)
+            assert "<h1>" in text, html.relative_to(ROOT)
+            assert text.count("Stop and preserve") <= 1, html.relative_to(ROOT)
+            assert text.count("Scenario timeline") <= 1, html.relative_to(ROOT)
+
+
 def test_html_lesson_local_links_resolve():
     missing = []
     for html in (ROOT / "docs").rglob("*.html"):
@@ -398,6 +418,43 @@ def test_recorded_evidence_is_synchronized_across_html_and_markdown():
     assert "22 training rows" in guide
     assert "two held-out normal rows" in guide
     assert "seven rows during one injected delay" in guide
+
+
+def test_feature_set_and_report_schema_html_match_implementation():
+    prom = (ROOT / "src" / "sre_pca" / "prom.py").read_text(encoding="utf-8")
+    cli = (ROOT / "src" / "sre_pca" / "cli.py").read_text(encoding="utf-8")
+    runs = (ROOT / "src" / "sre_pca" / "runs.py").read_text(encoding="utf-8")
+    scenario = (ROOT / "src" / "sre_pca" / "scenario.py").read_text(encoding="utf-8")
+    feature_page = (ROOT / "docs" / "reference" / "feature-sets.html").read_text(encoding="utf-8")
+    schema_page = (ROOT / "docs" / "reference" / "report-schema.html").read_text(encoding="utf-8")
+
+    for feature_set in ("app", "dependencies", "morning-user", "morning"):
+        assert f'"{feature_set}"' in prom, feature_set
+        assert feature_set in feature_page, feature_set
+
+    for field in (
+        "source",
+        "run_id",
+        "query_start",
+        "query_end",
+        "baseline_rule",
+        "train_chapters",
+        "fault_intervals",
+        "features",
+    ):
+        assert f'"{field}"' in cli, field
+        assert field in schema_page, field
+
+    sources = {
+        "run_id": runs,
+        "load": runs,
+        "scenario": runs,
+        "events": runs,
+        "chapters": scenario,
+    }
+    for manifest_field, source in sources.items():
+        assert manifest_field in source, manifest_field
+        assert manifest_field in schema_page, manifest_field
 
 
 def test_shared_html_reference_pages_exist():
