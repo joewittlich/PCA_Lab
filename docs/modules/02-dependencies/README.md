@@ -1,5 +1,11 @@
 # Module 2: dependencies
 
+**Type:** Module overview
+**Live prerequisite:** [Live prerequisites](../../start/live-prerequisites.md)
+**Previous module:** [Module 1: one service](../01-one-service/README.md)
+**Next module:** [Module 3: regimes](../03-regimes/README.md)
+**Browser lesson site:** [Module 2 HTML index](index.html)
+
 ## The learner question
 
 When a dependency fails, where should a learner look: inside the app, in database or external-hop measurements, or at the caller's view?
@@ -18,6 +24,16 @@ Before starting, complete [live prerequisites](../../start/live-prerequisites.md
 | Feature sets | `app` and `dependencies` |
 | Report directories | `reports/module2-short-*` or `reports/module2-long-*` |
 | Stop stack | `down-dependencies` |
+
+## Documents for this module
+
+| Document | Role | When to use it |
+|---|---|---|
+| [Lesson 1: where it sits](lesson-1-where-it-sits.md) | Live lesson | Compare app, database, lock, and black-box evidence |
+| [Lesson 2: wave and breaker](lesson-2-wave-and-breaker.md) | Live lesson | Compare retry behavior with fail-fast breaker behavior |
+| [PCA method guide](../01-one-service/en-US/pca-method.md) | Learner method guide | Explain reconstruction error and contributors |
+| [Report anatomy](../../reports/report-anatomy.md) | Reference | Read the manifest, summary, scores, and plots |
+| [Technology stack](../../technology-stack/docker-compose.md) | Infrastructure guide | Understand the dependency containers and network |
 
 | Lesson | Time | Command | What you practice |
 |---|---|---|---|

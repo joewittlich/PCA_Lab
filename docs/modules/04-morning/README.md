@@ -1,5 +1,11 @@
 # Module 4: the morning
 
+**Type:** Module overview
+**Live prerequisite:** [Live prerequisites](../../start/live-prerequisites.md)
+**Previous module:** [Module 3: regimes](../03-regimes/README.md)
+**Next:** Choose a lesson below
+**Browser lesson site:** [Module 4 HTML index](index.html)
+
 ## The learner question
 
 How do user-facing symptoms move across a batch, queue, worker, store, sync, auth, and black-box pipeline?
@@ -20,6 +26,17 @@ Before starting, complete [live prerequisites](../../start/live-prerequisites.md
 | Feature sets | `morning-user` and `morning` |
 | Report directories | `reports/module4-*` |
 | Stop stack | `down-morning` |
+
+## Documents for this module
+
+| Document | Role | When to use it |
+|---|---|---|
+| [Lesson 1: the job](lesson-1-the-job.md) | Live lesson | Compare healthy morning work with a stuck consumer |
+| [Lesson 2: three hops](lesson-2-three-hops.md) | Live lesson | Separate store, black-box, and auth causes |
+| [Lesson 3: overlapping morning](lesson-3-overlapping-morning.md) | Live lesson | Interpret overlapping mechanisms and limits |
+| [Bonus: sort chaos](lesson-4-sort-chaos.md) | Live bonus | Judge per-bin caller impact and fit naming |
+| [PCA method guide](../01-one-service/en-US/pca-method.md) | Learner method guide | Explain reconstruction error and contributors |
+| [Technology stack](../../technology-stack/data-path.md) | Infrastructure guide | Understand the morning pipeline data path |
 
 | Lesson | Time | Command | What you practice |
 |---|---|---|---|

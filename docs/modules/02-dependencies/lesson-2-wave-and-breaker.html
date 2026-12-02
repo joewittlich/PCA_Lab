@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 2: Wave and breaker | Module 2 | PCA Lab</title>
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lesson</a>
+  <header class="mast"><div class="wrap">
+    <p class="brand">PCA Lab / Module 2</p>
+    <h1>Lesson 2: wave and breaker</h1>
+    <p class="intro">Compare waiting through retries with failing quickly through a breaker.</p>
+  </div></header>
+  <div class="layout wrap">
+    <nav aria-label="Lesson navigation">
+      <h2>On this page</h2>
+      <ul><li><a href="#question">Question</a></li><li><a href="#run">Run card</a></li><li><a href="#first-pass">First pass</a></li><li><a href="#help">Help</a></li><li><a href="#second-pass">Second pass</a></li></ul>
+      <h2>Module</h2>
+      <ul><li><a href="index.html">Overview</a></li><li><a href="lesson-1-where-it-sits.html">Previous lesson</a></li><li><a href="../../start/setup.html">Setup</a></li><li><a href="../../reports/report-anatomy.html">Report anatomy</a></li><li><a href="../../reference/troubleshooting.html">Troubleshooting</a></li></ul>
+    </nav>
+    <main id="main" tabindex="-1">
+      <section id="question"><h2>The learner question</h2><p>What changes when a database error wave uses retries, and when a breaker returns errors quickly without waiting?</p></section>
+      <section id="run">
+        <h2>Run card</h2>
+        <dl class="run-card">
+          <dt>Stack</dt><dd><code>up-dependencies</code></dd>
+          <dt>Load</dt><dd><code>load-bg 2h30m 20</code></dd>
+          <dt>Scenario</dt><dd><code>scenario --profile dependencies-long</code></dd>
+          <dt>Comparisons</dt><dd><code>--features app</code> and <code>--features dependencies</code></dd>
+          <dt>Stop</dt><dd><code>load-stop</code>, then <code>down-dependencies</code></dd>
+        </dl>
+        <h3>Scenario timeline</h3>
+        <table>
+          <thead><tr><th>Chapter</th><th>Length</th><th>What changes</th></tr></thead>
+          <tbody>
+            <tr><td>baseline</td><td>20 min</td><td>Database wave excluded from training</td></tr>
+            <tr><td>retry-wave</td><td>30 min</td><td>Database errors rise, peak, and ease with retries</td></tr>
+            <tr><td>recovery-wave</td><td>10 min</td><td>Fault probability eases</td></tr>
+            <tr><td>breaker</td><td>20 min</td><td>Fast 503s, trials, and a bulkhead</td></tr>
+            <tr><td>tail</td><td>15 min</td><td>No fault label; inspect lingering residuals</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>What you need</h2>
+        <ul><li>Complete Lesson 1 and rebuild the dependency stack.</li><li>Keep the dependency smoke test out of the lesson run.</li><li>Use the same `app` and `dependencies` feature sets for comparison.</li></ul>
+        <h2>What you will observe</h2>
+        <ul><li>A rising database error wave with retries.</li><li>Fast 503 responses behind a breaker.</li><li>In-flight, latency, pool, and error-ratio changes.</li></ul>
+        <h2>Start and analyze</h2>
+        <pre><code>Bash
+./scripts/lab.sh load-bg 2h30m 20
+./scripts/lab.sh scenario --profile dependencies-long
+./scripts/lab.sh analyze --source prometheus --run latest --features app --reports-dir reports/module2-long-app
+./scripts/lab.sh analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-long
+
+PowerShell
+.\scripts\lab.ps1 load-bg 2h30m 20
+.\scripts\lab.ps1 scenario --profile dependencies-long
+.\scripts\lab.ps1 analyze --source prometheus --run latest --features app --reports-dir reports/module2-long-app
+.\scripts\lab.ps1 analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-long</code></pre>
+      </section>
+      <section id="first-pass">
+        <h2>First pass: observe and ask</h2>
+        <p>Record one timestamp in <code>retry-wave</code> and one in <code>breaker</code>. Include in-flight, latency, error ratio, and units.</p>
+        <label for="observation">Your observations or questions</label>
+        <textarea id="observation" rows="5"></textarea>
+      </section>
+      <section id="help">
+        <h2>Choose help for your question</h2>
+        <details><summary>How does retry-wave differ?</summary><p>The database error probability rises and eases. Failed calls can be retried, so users can still wait and retry rather than fail immediately.</p></details>
+        <details><summary>How does the breaker differ?</summary><p>The app returns 503 without waiting for the database. Mean latency and in-flight can fall even while the error ratio stays high.</p></details>
+      </section>
+      <section id="second-pass">
+        <h2>Second pass: revisit and explain</h2>
+        <p>Compare the same timestamps and raw measurements. What does the score add to in-flight, latency, and error ratio?</p>
+        <label for="explanation">Revised explanation, uncertainty, and next check</label>
+        <textarea id="explanation" rows="5"></textarea>
+        <button type="button" id="save-notes">Save notes as text</button>
+        <p role="status"></p>
+      </section>
+      <section>
+        <h2>When you are done</h2>
+        <ul><li>Compare retry and breaker timestamps.</li><li>Explain the difference between waiting and failing fast.</li><li>Name what the PCA score adds and what it cannot settle.</li></ul>
+        <details>
+          <summary>Recorded example: 20261129T020723Z</summary>
+          <p>In this completed run, the retry-wave chapter had rising and easing error ratio and latency. The breaker chapter had about 69% HTTP 5xx, mean latency near 2 ms, in-flight near zero, and <code>lat_mean</code> named in both fits. The tail remained partly unusual because <code>app_rss_mb</code> settled above baseline. This is one run, not a predicted result.</p>
+        </details>
+        <h3>Stop and preserve</h3>
+        <pre><code>Bash
+./scripts/lab.sh load-stop
+./scripts/lab.sh down-dependencies
+
+PowerShell
+.\scripts\lab.ps1 load-stop
+.\scripts\lab.ps1 down-dependencies</code></pre>
+        <div class="pager"><a href="lesson-1-where-it-sits.html">Previous lesson</a><a href="../03-regimes/index.html">Next: Module 3</a></div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const save=document.querySelector("#save-notes"),status=document.querySelector("[role=status]");
+    save.addEventListener("click",()=>{const text=["Module 2, Lesson 2: Wave and breaker",document.querySelector("#observation").value,document.querySelector("#explanation").value].join("\n\n");const url=URL.createObjectURL(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="module2-lesson2-notes.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent="Notes are ready to save.";});
+  </script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 2: Combined faults | Module 1 | PCA Lab</title>
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lesson</a>
+  <header class="mast">
+    <div class="wrap">
+      <p class="brand">PCA Lab / Module 1</p>
+      <h1>Lesson 2: combined faults</h1>
+      <p class="intro">Compare retries, downstream timeout, and memory state over a three-hour run.</p>
+    </div>
+  </header>
+  <div class="layout wrap">
+    <nav aria-label="Lesson navigation">
+      <h2>On this page</h2>
+      <ul>
+        <li><a href="#question">Question</a></li>
+        <li><a href="#run">Run card</a></li>
+        <li><a href="#first-pass">First pass</a></li>
+        <li><a href="#help">Choose help</a></li>
+        <li><a href="#second-pass">Second pass</a></li>
+        <li><a href="#done">When done</a></li>
+      </ul>
+      <h2>Module</h2>
+      <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="lesson-1-single-faults.html">Previous lesson</a></li>
+        <li><a href="../../start/setup.html">Setup</a></li>
+        <li><a href="../../reports/report-anatomy.html">Report anatomy</a></li>
+        <li><a href="pca.html">PCA method</a></li>
+      </ul>
+    </nav>
+    <main id="main" tabindex="-1">
+      <section id="question">
+        <h2>The learner question</h2>
+        <p>How do retries, downstream timeout, recovery, and lingering memory state change the service evidence and the PCA explanation?</p>
+      </section>
+      <section id="run">
+        <h2>Run card</h2>
+        <dl class="run-card">
+          <dt>Stack</dt><dd>Module 1 core stack</dd>
+          <dt>Load</dt><dd><code>load-bg 3h30m 20</code></dd>
+          <dt>Scenario</dt><dd><code>scenario --profile long</code></dd>
+          <dt>Analysis</dt><dd><code>analyze --source prometheus --run RUN_ID</code></dd>
+          <dt>Optional comparison</dt><dd><code>deseason stl --period 20</code></dd>
+        </dl>
+        <table>
+          <thead><tr><th>Chapter</th><th>Length</th><th>Question</th></tr></thead>
+          <tbody>
+            <tr><td>retry-ramp</td><td>30 min</td><td>Do requests take longer while retries still succeed?</td></tr>
+            <tr><td>downstream-timeout</td><td>30 min</td><td>Do rate, latency, and error ratio move together?</td></tr>
+            <tr><td>leak and recovery</td><td>45 min</td><td>Does memory stay high after the fault label clears?</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Start and analyze</h2>
+        <p>Run the long load in terminal 1 and the scenario in terminal 2:</p>
+        <pre><code>Bash: ./scripts/lab.sh load-bg 3h30m 20
+./scripts/lab.sh scenario --profile long
+
+PowerShell: .\scripts\lab.ps1 load-bg 3h30m 20
+.\scripts\lab.ps1 scenario --profile long</code></pre>
+        <p>After the scenario, save the run ID and analyze the same window:</p>
+        <pre><code>Bash: ./scripts/lab.sh analyze --source prometheus --run RUN_ID --reports-dir reports/long-run
+PowerShell: .\scripts\lab.ps1 analyze --source prometheus --run RUN_ID --reports-dir reports/long-run</code></pre>
+      </section>
+      <section id="first-pass">
+        <h2>First pass: observe and ask</h2>
+        <p>Choose one chapter and a local timestamp. Record one raw measurement with units and one initial explanation or question.</p>
+        <label for="observation">Run ID, timestamp, chapter, measurement, unit, and first explanation</label>
+        <textarea id="observation" rows="5"></textarea>
+      </section>
+      <section id="help">
+        <h2>Choose help for your question</h2>
+        <details>
+          <summary>How do retries affect the readings?</summary>
+          <p>Failed attempts can be retried inside one request. Early retries may hide errors and increase latency. Later retries can exhaust and raise the visible error ratio.</p>
+        </details>
+        <details>
+          <summary>How does a downstream timeout differ?</summary>
+          <p>The app returns 504 at the timeout budget. Request completion can remain near the offered load while latency and error ratio carry the timeout.</p>
+        </details>
+        <details>
+          <summary>Why can memory stay high after the label clears?</summary>
+          <p>The held allocation remains until release. Stopping allocation and turning off the fault gauge does not immediately restore resident memory to the baseline.</p>
+        </details>
+      </section>
+      <section id="second-pass">
+        <h2>Second pass: revisit and explain</h2>
+        <p>Use the original run, timestamp, and raw measurement. Compare the raw chart with the reconstruction score and named chapter contributor.</p>
+        <label for="explanation">Revised explanation, evidence, uncertainty, and next check</label>
+        <textarea id="explanation" rows="5"></textarea>
+        <button type="button" id="save-notes">Save notes as text</button>
+        <p role="status"></p>
+      </section>
+      <section id="done">
+        <h2>When you are done</h2>
+        <ul>
+          <li>Revisit one retry, timeout, recovery, or memory-tail timestamp.</li>
+          <li>Support an observation with raw units.</li>
+          <li>Explain what seasonality removal changed.</li>
+          <li>Name what the score cannot settle.</li>
+        </ul>
+        <div class="pager">
+          <a href="lesson-1-single-faults.html">Previous: Lesson 1</a>
+          <a href="../02-dependencies/index.html">Next: Module 2</a>
+        </div>
+      </section>
+      <h3>Stop and preserve</h3>
+      <pre><code>Bash
+./scripts/lab.sh load-stop
+./scripts/lab.sh down
+
+PowerShell
+.\scripts\lab.ps1 load-stop
+.\scripts\lab.ps1 down</code></pre>
+    </main>
+  </div>
+  <script>
+    const save = document.querySelector("#save-notes");
+    const status = document.querySelector("[role=status]");
+    save.addEventListener("click", () => {
+      const text = [
+        "Module 1, Lesson 2: Combined faults",
+        document.querySelector("#observation").value,
+        document.querySelector("#explanation").value
+      ].join("\n\n");
+      const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "module1-lesson2-notes.txt";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      status.textContent = "Notes are ready to save.";
+    });
+  </script>
+</body>
+</html>

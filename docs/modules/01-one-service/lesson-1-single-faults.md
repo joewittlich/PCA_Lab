@@ -1,14 +1,39 @@
 # Module 1, lesson 1: single faults
 
+**Type:** Live lesson
+**Previous:** [Module 0: first on-call](../00-first-on-call/README.md)
+**Next:** [Lesson 2: combined faults](lesson-2-combined.md)
+
 One complete lab session: start the stack, drive steady traffic, inject the scripted faults, and finish with a PCA report on disk. Plan on about **40 minutes** after the images are already downloaded. The first `up` on a new machine also pulls about 1.5 GB of images and builds the demo app.
 
 This is the first lesson of [Module 1](README.md). Lesson 2, the three-hour run, comes after it.
 
-## The question
+## The learner question
 
 How do one-service latency, CPU, and error faults appear in the raw measurements and in reconstruction error?
 
 The result should support an explanation, not assume that a crossing of the threshold identifies a root cause.
+
+## What you need
+
+- Docker is running.
+- The first live prerequisites are complete.
+- Two terminals use the repository root.
+- `uv` or `.venv` can run the analysis commands.
+
+## What you will observe
+
+- A healthy baseline in Grafana.
+- One latency fault, one CPU fault, and one error fault.
+- The same time window in the reconstruction-error plot.
+- Raw measurements and fault flags beside the score.
+
+## Where help is
+
+- [PCA method guide](en-US/pca-method.md) for the score and reconstruction error.
+- [Math practice](en-US/pca-math.md) for a two-feature calculation.
+- [Report anatomy](../../reports/report-anatomy.md) for artifact names.
+- [Troubleshooting](../../reference/troubleshooting.md) for setup or analysis failures.
 
 ## Run card
 
@@ -168,7 +193,7 @@ The held-out normal row can stay elevated after the faults. Memory levels such a
 
 </details>
 
-To browse the numbers in the lesson page, open `docs/first-on-call/en-US/index.html` in a browser and select `reports/scores.csv` or `reports/summary.json`. The page reads the files locally.
+To browse the numbers in the lesson page, open `docs/modules/00-first-on-call/en-US/index.html` in a browser and select `reports/scores.csv` or `reports/summary.json`. The page reads the files locally.
 
 ### Second pass: revisit and explain
 
@@ -210,7 +235,7 @@ You are complete when you can:
 - State that a sample is flagged when reconstruction error exceeds the 99th-percentile baseline threshold.
 - Say what the score adds to the raw measurement and what remains uncertain.
 
-## Shorter session (about 25 minutes)
+## Alternative: shorter session (about 25 minutes)
 
 Use the same `up` and `status` steps. Then:
 
@@ -244,15 +269,7 @@ This pytest session (`tests/test_short_run.py`) starts k6, runs a three-minute b
 
 ## If the session stalls
 
-| What you see | What to do |
-|---|---|
-| `Docker is not running` | Start Docker Desktop and wait until the engine is running, then run `up` again. |
-| A target stays `down` | `./scripts/lab.sh logs <service>` (PowerShell: `.\scripts\lab.ps1 logs <service>`). |
-| Analysis says Prometheus returned too little data | Load was not running long enough. Repeat from step 3. |
-| The summary covers the wrong time | Use `--run latest` or the run id the scenario printed. `--minutes` is only the lookback from the moment you analyze. |
-| `baseline_rule` is `first_fraction` | The clean loaded stretch was shorter than about seven minutes. `summary.json` names the rule that was used. |
-| `source=synthetic` | The stack was not reachable and `--source prometheus` was left off. Re-run step 5. |
-| Port 3000, 9090, or 8000 is already taken | Copy `.env.example` to `.env`, change that host port, and run `up` again. |
+Use [Troubleshooting](../../reference/troubleshooting.md) for Docker, ports, Prometheus targets, run windows, baseline fallback, synthetic fallback, and missing reports.
 
 ## Lesson 2
 
@@ -267,3 +284,5 @@ The three-hour run is the next lesson in this module. It begins with the latency
 .\scripts\lab.ps1 load-bg 3h30m 20
 .\scripts\lab.ps1 scenario --profile long
 ```
+
+**Next:** [Lesson 2: combined faults](lesson-2-combined.md)

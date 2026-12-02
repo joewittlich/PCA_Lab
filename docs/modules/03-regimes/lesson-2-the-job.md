@@ -1,5 +1,9 @@
 # Module 3, lesson 2: the job
 
+**Type:** Live lesson
+**Previous:** [Lesson 1: the busy day](lesson-1-busy-day.md)
+**Next:** [Module 4: the morning](../04-morning/README.md)
+
 This is the second lesson of [Module 3](README.md). Run it after [lesson 1](lesson-1-busy-day.md). The stack is still the module 1 stack.
 
 ## The learner question
@@ -19,6 +23,25 @@ When is a repeated scheduled job ordinary, and when does the same job with error
 | Stop | `load-stop`, then `down` if finished |
 
 Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
+## What you need
+
+- Lesson 1 load is stopped.
+- The Module 1 app is rebuilt for the scheduled-burn controls.
+- `load/load-day.js` is set only for the load command.
+- The lesson can compare quiet and healthy-job baselines.
+
+## What you will observe
+
+- A repeated scheduled job that is not a fault.
+- The same job with injected error responses.
+- How the baseline changes when the job itself becomes normal training data.
+
+## Where help is
+
+- [PCA method guide](../01-one-service/en-US/pca-method.md) for baseline and reconstruction changes.
+- [Report anatomy](../../reports/report-anatomy.md) for chapters and contributor results.
+- [Troubleshooting](../../reference/troubleshooting.md) for run, report, or feature-set failures.
 
 The question is when a repeated burst is the job, and when that job is ill. The day envelope runs once: quiet, then busy, then quiet. On the quiet level, the same burn runs twice with no injected errors. A later chapter runs that burn and returns HTTP 500s for about 20% of requests. The opening quiet is the manifest baseline. A second fit trains on the two healthy jobs.
 
@@ -148,3 +171,14 @@ The job fit flagged 0 of 40 `batch-1` samples and 1 of 40 `batch-2` samples. It 
 ```
 
 `down` stops the module 1 stack when you are finished with the module.
+
+## When you are done
+
+You are complete when you can:
+
+- Point to healthy-job and ill-job timestamps with raw units.
+- Explain why `batch-1` is normal and `batch-bad` is a fault.
+- Compare manifest and chapter baselines.
+- Say what remains uncertain and name one next check.
+
+**Next:** [Module 4: the morning](../04-morning/README.md)

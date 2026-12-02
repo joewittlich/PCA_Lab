@@ -1,5 +1,9 @@
 # Module 2, lesson 1: where it sits
 
+**Type:** Live lesson
+**Previous:** [Module 2 overview](README.md)
+**Next:** [Lesson 2: wave and breaker](lesson-2-wave-and-breaker.md)
+
 This is the first lesson of [Module 2](README.md). Module 1 stays as it is. This lesson adds a database and a black box, then asks where the cause shows up.
 
 ## The learner question
@@ -19,6 +23,25 @@ How do database and external dependency faults appear in app, database, and call
 | Stop | `down-dependencies` |
 
 Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
+## What you need
+
+- Module 1 has been stopped.
+- Docker is running and the dependency stack is the active stack.
+- Two terminals are available.
+- You can read database query time, lock wait, pool use, in-flight, and client-side external series.
+
+## What you will observe
+
+- A database scan, a database lock, and a caller-side external delay/failure.
+- When dependency series identify the chapter and when app residuals identify it instead.
+- How feature choice changes the named contributor.
+
+## Where help is
+
+- [PCA method guide](../01-one-service/en-US/pca-method.md) for reconstruction error and the top contributor.
+- [Report anatomy](../../reports/report-anatomy.md) for saved analysis files.
+- [Troubleshooting](../../reference/troubleshooting.md) for stack, Prometheus, or report failures.
 
 The database is a small mock. A scan is a slow query whose time follows a table size. A lock holds pool slots so later callers wait. The external service is a black box. The external series in the fit are measured on the demo app, from the caller's side.
 
@@ -164,3 +187,14 @@ On that recorded run, `db_query_p95` carries little of the kept components, so t
 ```
 
 To return to module 1, start it again with `up`.
+
+## When you are done
+
+You are complete when you can:
+
+- Point to a dependency or app timestamp with a raw measurement and unit.
+- Explain why `baseline_rule` is `manifest`.
+- Explain why an app contributor can remain named after dependency series are added.
+- Name one uncertainty and one next check.
+
+**Next:** [Lesson 2: the wave and the breaker](lesson-2-wave-and-breaker.md)

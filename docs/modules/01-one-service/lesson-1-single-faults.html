@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 1: Single faults | Module 1 | PCA Lab</title>
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lesson</a>
+  <header class="mast">
+    <div class="wrap">
+      <p class="brand">PCA Lab / Module 1</p>
+      <h1>Lesson 1: single faults</h1>
+      <p class="intro">Observe one-service latency, CPU, and error faults before explaining reconstruction error.</p>
+    </div>
+  </header>
+  <div class="layout wrap">
+    <nav aria-label="Lesson navigation">
+      <h2>On this page</h2>
+      <ul>
+        <li><a href="#question">Question</a></li>
+        <li><a href="#run">Run card</a></li>
+        <li><a href="#first-pass">First pass</a></li>
+        <li><a href="#help">Choose help</a></li>
+        <li><a href="#second-pass">Second pass</a></li>
+        <li><a href="#done">When done</a></li>
+      </ul>
+      <h2>Module</h2>
+      <ul>
+        <li><a href="index.html">Overview</a></li>
+        <li><a href="lesson-2-combined-faults.html">Next lesson</a></li>
+        <li><a href="../../start/setup.html">Setup</a></li>
+        <li><a href="../../reports/report-anatomy.html">Report anatomy</a></li>
+        <li><a href="pca.html">PCA method</a></li>
+      </ul>
+    </nav>
+    <main id="main" tabindex="-1">
+      <section id="question">
+        <h2>The learner question</h2>
+        <p>How do latency, CPU, and HTTP error faults appear in raw measurements and in reconstruction error?</p>
+      </section>
+      <section id="run">
+        <h2>Run card</h2>
+        <dl class="run-card">
+          <dt>Stack</dt><dd>Module 1 core stack</dd>
+          <dt>Load</dt><dd><code>lab.sh load 40m 20</code> or <code>lab.ps1 load 40m 20</code></dd>
+          <dt>Scenario</dt><dd><code>scenario</code></dd>
+          <dt>Feature set</dt><dd><code>app</code></dd>
+          <dt>Analysis</dt><dd><code>analyze --source prometheus --run latest</code></dd>
+          <dt>Stop</dt><dd><code>load-stop</code>, then <code>down</code></dd>
+        </dl>
+      </section>
+      <section>
+        <h2>Start and observe</h2>
+        <ol>
+          <li>Start the stack and confirm Prometheus targets are <code>up</code>.
+            <pre><code>Bash: ./scripts/lab.sh up
+PowerShell: .\scripts\lab.ps1 up
+
+Bash status: ./scripts/lab.sh status
+PowerShell status: .\scripts\lab.ps1 status</code></pre>
+          </li>
+          <li>Generate 40 minutes of load in terminal 1.
+            <pre><code>Bash: ./scripts/lab.sh load 40m 20
+PowerShell: .\scripts\lab.ps1 load 40m 20</code></pre>
+          </li>
+          <li>Run the default scenario in terminal 2.
+            <pre><code>Bash: ./scripts/lab.sh scenario
+PowerShell: .\scripts\lab.ps1 scenario</code></pre>
+          </li>
+          <li>Watch Grafana during baseline, latency, CPU, and error phases.</li>
+          <li>Record the run ID, one local timestamp, one raw measurement, and its unit.</li>
+        </ol>
+        <details>
+          <summary>Scenario timeline</summary>
+          <table>
+            <thead><tr><th>Phase</th><th>Length</th><th>Change</th></tr></thead>
+            <tbody>
+              <tr><td>Baseline</td><td>10 min</td><td>Faults off</td></tr>
+              <tr><td>Latency</td><td>3 min</td><td>+300 ms</td></tr>
+              <tr><td>Recovery</td><td>3 min</td><td>Faults off</td></tr>
+              <tr><td>CPU</td><td>3 min</td><td>CPU burner on</td></tr>
+              <tr><td>Recovery</td><td>3 min</td><td>Faults off</td></tr>
+              <tr><td>Errors</td><td>3 min</td><td>About 20% HTTP 500</td></tr>
+              <tr><td>Recovery</td><td>3 min</td><td>Faults off</td></tr>
+            </tbody>
+          </table>
+        </details>
+      </section>
+      <section>
+        <h2>Analyze the recorded window</h2>
+        <p>When the scenario prints <code>scenario done</code>, reopen it with the newest manifest:</p>
+        <pre><code>Bash: ./scripts/lab.sh analyze --source prometheus --run latest
+PowerShell: .\scripts\lab.ps1 analyze --source prometheus --run latest</code></pre>
+        <p>The command writes <code>summary.json</code>, <code>scores.csv</code>, reconstruction-error, raw-metric, and scree/scatter plots to <code>reports/</code>.</p>
+      </section>
+      <section id="first-pass">
+        <h2>First pass: observe and ask</h2>
+        <p>Open <code>reports/recon_error.png</code>. Find the local window you wrote down. Did the score cross the threshold?</p>
+        <label for="observation">Your timestamp, raw measurement, unit, and first explanation or question</label>
+        <textarea id="observation" rows="4"></textarea>
+      </section>
+      <section id="help">
+        <h2>Choose help for your question</h2>
+        <details>
+          <summary>How should I read the report?</summary>
+          <p>Use <code>summary.json</code> for baseline, threshold, components, and chapters. Use <code>scores.csv</code> for one sample. Use <code>raw_metrics.png</code> and Grafana for the underlying measurements.</p>
+        </details>
+        <details>
+          <summary>What is a reconstruction-error score?</summary>
+          <p>PCA keeps directions that explain baseline variation. Reconstruction error is the squared difference between each standardized reading and its reconstruction. It has standardized squared units, not latency units.</p>
+        </details>
+        <details>
+          <summary>What if the fault label cleared but the score stayed high?</summary>
+          <p>Prometheus rate windows can continue to include old requests for about one minute. Memory levels can also remain shifted after a leak or host activity. Verify raw values and the one-minute lookback before deciding recovery is complete.</p>
+        </details>
+      </section>
+      <section id="second-pass">
+        <h2>Second pass: revisit and explain</h2>
+        <p>Return to the same UTC run, local timestamp, and raw measurement. Compare the score with request success or latency.</p>
+        <label for="explanation">Your revised explanation, uncertainty, and next check</label>
+        <textarea id="explanation" rows="5"></textarea>
+        <button type="button" id="save-notes">Save notes as text</button>
+        <p role="status"></p>
+      </section>
+      <section id="done">
+        <h2>When you are done</h2>
+        <ul>
+          <li>Point to one local timestamp and raw measurement with units.</li>
+          <li>Explain the baseline and threshold at a basic level.</li>
+          <li>Say what the score adds beyond the raw reading.</li>
+          <li>Name one uncertainty and next check.</li>
+        </ul>
+        <div class="pager">
+          <a href="index.html">Module overview</a>
+          <a href="lesson-2-combined-faults.html">Next: Lesson 2</a>
+        </div>
+      </section>
+      <h3>Stop and preserve</h3>
+      <pre><code>Bash
+./scripts/lab.sh load-stop
+./scripts/lab.sh down
+
+PowerShell
+.\scripts\lab.ps1 load-stop
+.\scripts\lab.ps1 down</code></pre>
+      <section>
+        <h2>Shorter session and automated check</h2>
+        <p>For a shorter live exercise, use a five-minute baseline and 24-second faults:</p>
+        <pre><code>Bash: ./scripts/lab.sh load 25m 20
+./scripts/lab.sh scenario --baseline-min 5 --fault-min 2 --gap-min 2
+./scripts/lab.sh analyze --source prometheus --run latest
+
+PowerShell: .\scripts\lab.ps1 load 25m 20
+.\scripts\lab.ps1 scenario --baseline-min 5 --fault-min 2 --gap-min 2
+.\scripts\lab.ps1 analyze --source prometheus --run latest</code></pre>
+        <p>With the stack already up, run the automated five-minute check:</p>
+        <pre><code>Bash: ./scripts/lab.sh test-short
+PowerShell: .\scripts\lab.ps1 test-short</code></pre>
+      </section>
+    </main>
+  </div>
+  <script>
+    const save = document.querySelector("#save-notes");
+    const status = document.querySelector("[role=status]");
+    save.addEventListener("click", () => {
+      const text = [
+        "Module 1, Lesson 1: Single faults",
+        document.querySelector("#observation").value,
+        document.querySelector("#explanation").value
+      ].join("\n\n");
+      const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "module1-lesson1-notes.txt";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      status.textContent = "Notes are ready to save.";
+    });
+  </script>
+</body>
+</html>

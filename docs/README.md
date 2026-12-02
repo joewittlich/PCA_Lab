@@ -4,9 +4,11 @@ PCA Lab teaches SRE investigation with live service measurements, PCA, reconstru
 
 ## Choose how to start
 
+Open the [HTML documentation landing page](index.html) for a browser-first course map.
+
 | Your goal | Start here |
 |---|---|
-| Practice a first on-call handoff without Docker | [First on-call exercise](first-on-call/en-US/index.html) |
+| Practice a first on-call handoff without Docker | [Module 0: first on-call exercise](modules/00-first-on-call/en-US/index.html) |
 | Run a short, live investigation | [Live quick start](start/quickstart.md) |
 | Explain the first live result | [PCA for a new SRE](modules/01-one-service/en-US/pca-method.md) |
 | Understand the reports | [Report anatomy](reports/report-anatomy.md) |
@@ -31,10 +33,26 @@ A missed flag or surprising score can still support a useful explanation.
 
 | Module | Question | Lessons |
 |---|---|---|
+| [Module 0: first on-call](modules/00-first-on-call/README.md) | How can a responder explain a service slowdown from recorded evidence? | [First on-call handoff](modules/00-first-on-call/en-US/index.html), [Prediction exercises](modules/00-first-on-call/en-US/prediction-exercises.md) |
 | [Module 1: one service](modules/01-one-service/README.md) | How do known faults appear in one service? | [Single faults](modules/01-one-service/lesson-1-single-faults.md), [Combined faults](modules/01-one-service/lesson-2-combined.md) |
 | [Module 2: dependencies](modules/02-dependencies/README.md) | Where does a dependency failure appear? | [Where it sits](modules/02-dependencies/lesson-1-where-it-sits.md), [Wave and breaker](modules/02-dependencies/lesson-2-wave-and-breaker.md) |
 | [Module 3: regimes](modules/03-regimes/README.md) | When is a healthy operating level incident-like? | [Busy day](modules/03-regimes/lesson-1-busy-day.md), [The job](modules/03-regimes/lesson-2-the-job.md) |
 | [Module 4: the morning](modules/04-morning/README.md) | How do user-facing symptoms move across a pipeline? | [The job](modules/04-morning/lesson-1-the-job.md), [Three hops](modules/04-morning/lesson-2-three-hops.md), [Overlapping morning](modules/04-morning/lesson-3-overlapping-morning.md), [Sort chaos](modules/04-morning/lesson-4-sort-chaos.md) |
+
+Browser lesson sites:
+
+- [Module 0: first on-call](modules/00-first-on-call/en-US/index.html)
+- [Module 1: one service](modules/01-one-service/index.html)
+- [Module 2: dependencies](modules/02-dependencies/index.html)
+- [Module 3: regimes](modules/03-regimes/index.html)
+- [Module 4: the morning](modules/04-morning/index.html)
+
+Each live module has a browser lesson site that follows the two-pass learning pattern:
+
+- [Module 1 HTML site](modules/01-one-service/index.html)
+- [Module 2 HTML site](modules/02-dependencies/index.html)
+- [Module 3 HTML site](modules/03-regimes/index.html)
+- [Module 4 HTML site](modules/04-morning/index.html)
 
 Module 1 is the recommended first live module. The recorded first-on-call exercise is the lowest-barrier starting option.
 
@@ -54,5 +72,7 @@ Module 1 is the recommended first live module. The recorded first-on-call exerci
 - [Repository README](../README.md)
 
 ## Contributing
+
+- [HTML and Markdown ownership](contributing/html-markdown-ownership.md)
 
 - [Live lesson template](contributing/lesson-template.md)

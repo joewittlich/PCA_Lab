@@ -6,7 +6,7 @@ The learner completion rule is the same throughout the lab: support an explanati
 
 | Experience | Time | Docker | Your first question | Recommended for |
 |---|---:|:---:|---|---|
-| [First on-call exercise](../first-on-call/en-US/index.html) | About 15 minutes | No | Which evidence supports a handoff? | Your first visit or a browser-only session |
+| [First on-call exercise](../modules/00-first-on-call/en-US/index.html) | About 15 minutes | No | Which evidence supports a handoff? | Your first visit or a browser-only session |
 | [Synthetic PCA analysis](quickstart.md#try-pca-without-docker) | 5–10 minutes | No | What does reconstruction error look like in generated data? | Quick setup of the code and reports |
 | [Module 1, lesson 1](../modules/01-one-service/lesson-1-single-faults.md) | About 40 minutes | Yes | How do latency, CPU, and errors appear in one service? | The first live experiment |
 | [Module 1, lesson 2](../modules/01-one-service/lesson-2-combined.md) | About 3 hours | Yes | How do retries, timeouts, and a lingering memory change interact? | A longer recorded or live result |
@@ -16,7 +16,7 @@ The learner completion rule is the same throughout the lab: support an explanati
 
 ## Recommended path
 
-Start with the [first on-call exercise](../first-on-call/en-US/index.html) if:
+Start with the [first on-call exercise](../modules/00-first-on-call/en-US/index.html) if:
 
 - You cannot start Docker.
 - You have about 15 minutes.

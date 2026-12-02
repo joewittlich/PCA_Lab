@@ -1,5 +1,7 @@
 # Live lesson template
 
+Before drafting, read [HTML and Markdown ownership](html-markdown-ownership.md).
+
 Use this template for a new or revised live lesson. Keep the two-pass learning sequence, but remove detail that is not needed for the learner's question.
 
 ## Required sections

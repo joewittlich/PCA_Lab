@@ -1,5 +1,9 @@
 # From a PCA experiment to an on-call tool
 
+**Type:** Operational follow-up
+**Related lesson:** [Module 1](../README.md)
+**Audience:** Learners comparing or releasing detector evidence
+
 Machine learning operations, or MLOps, covers how a team trains, tests, releases, and monitors a model. This lab already records experiment times, runs an analysis, and exposes an optional live score. Use the exercises below to decide which steps to automate and which decisions need a person to review the evidence. [Google Cloud MLOps guide](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)
 
 ## Connect each lesson to an operational task
@@ -9,10 +13,10 @@ Machine learning operations, or MLOps, covers how a team trains, tests, releases
 | [Math practice](pca-math.md) and [starter notebook](../../../../notebooks/sre_pca_starter.ipynb) | Check a small fixed input and its expected scores. Run the existing notebook test in continuous integration. | Confirm the feature units, the scaling, and the point at which a missing input should stop scoring. |
 | [Lesson 1: single faults](../lesson-1-single-faults.md) | Save the run manifest, settings, reports, and evaluation results together. Compare the same run when the model code changes. | Check that the baseline covers healthy loaded traffic and that the detector sees each expected change. |
 | [Lesson 2: combined faults](../lesson-2-combined.md) | Compare candidates over the same time windows. Record flags in healthy gaps, missed incidents, and delay to the first flag. | Check the lingering memory change and the effect of using a full-run seasonal estimate. Decide whether the comparison represents a live detector. |
-| [Offline handoff](../../../first-on-call/en-US/index.html#guide) | Put the score, its timestamp, request success, and latency on one dashboard. Include a runbook or handoff link. | Confirm user impact and choose a response. Give the next responder one observation, one uncertainty, and one check. |
-| [Direction prediction](../../../first-on-call/en-US/direction.html) | Track raw traffic and capacity alongside reconstruction error. | Decide how to respond to high traffic even when the detector score is low. |
-| [Fault in training data](../../../first-on-call/en-US/training.html) | Screen candidate training windows against fault labels and known incident times. Compare the candidate with the current model on the same later data. | Decide whether the window represents healthy traffic and whether the candidate earns a release. |
-| [Repeated readings](../../../first-on-call/en-US/readings.html) | Check missing values, query row age, source freshness, and repeated readings. Use an independent traffic counter or logs where available. | Distinguish a steady service from a stalled data source. Investigate missing telemetry before trusting a low score. |
+| [Offline handoff](../../00-first-on-call/en-US/index.html#guide) | Put the score, its timestamp, request success, and latency on one dashboard. Include a runbook or handoff link. | Confirm user impact and choose a response. Give the next responder one observation, one uncertainty, and one check. |
+| [Direction prediction](../../00-first-on-call/en-US/direction.html) | Track raw traffic and capacity alongside reconstruction error. | Decide how to respond to high traffic even when the detector score is low. |
+| [Fault in training data](../../00-first-on-call/en-US/training.html) | Screen candidate training windows against fault labels and known incident times. Compare the candidate with the current model on the same later data. | Decide whether the window represents healthy traffic and whether the candidate earns a release. |
+| [Repeated readings](../../00-first-on-call/en-US/readings.html) | Check missing values, query row age, source freshness, and repeated readings. Use an independent traffic counter or logs where available. | Distinguish a steady service from a stalled data source. Investigate missing telemetry before trusting a low score. |
 | [CPU and traffic benchmark](../../../../src/sre_pca/README.md#reproduce-the-detector-comparison) | Track results for both per-metric limits and PCA on the same fixed input. Keep a copy of the settings and counts. | Decide whether the difference in detection justifies operating a model. |
 
 ## Start with the tools the lab already uses

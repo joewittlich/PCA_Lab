@@ -1,5 +1,9 @@
 # Module 1, lesson 2: combined faults
 
+**Type:** Live lesson
+**Previous:** [Lesson 1: single faults](lesson-1-single-faults.md)
+**Next:** [Module 2: dependencies](../02-dependencies/README.md)
+
 Run this after [lesson 1](lesson-1-single-faults.md). This session adds retries, a downstream timeout, and a memory leak. You will use Grafana and the report to see what each change adds to the investigation. The module page is [Module 1](README.md).
 
 The scenario is three hours. The load command below is three and a half hours, so traffic is still flowing when the scenario finishes. You can leave. Prometheus keeps the series for 15 days, and `analyze --run latest` reopens the recorded window.
@@ -8,7 +12,7 @@ This is one service. The chapters reproduce the shape of those incidents in the 
 
 Rebuild the demo app before the first long session, so the new fault endpoints are in the image. `up` does that. k6 reads `load/load.js` from the repository, so that file does not need an image rebuild.
 
-## The question
+## The learner question
 
 How do retries, downstream timeout, and a lingering memory state change the service evidence and reconstruction-error explanation?
 
@@ -26,6 +30,26 @@ How do retries, downstream timeout, and a lingering memory state change the serv
 | Stop | `load-stop`, then `down` |
 
 Before the lesson, complete [live prerequisites](../../start/live-prerequisites.md). Use [the report anatomy](../../reports/report-anatomy.md) for artifact names and [the glossary](../../concepts/glossary.md) for metric terms.
+
+## What you need
+
+- Complete Lesson 1 first.
+- The Module 1 stack can be rebuilt with `up`.
+- Two terminals are available.
+- The load remains running for the full scenario.
+
+## What you will observe
+
+- Long retry, timeout, memory, and recovery chapters.
+- How a fault can persist after its active gauge clears.
+- How seasonality removal changes a finished run.
+- How chapter flags differ from held-out normal samples.
+
+## Where help is
+
+- [PCA method guide](en-US/pca-method.md) for reconstruction error and report evidence.
+- [Report anatomy](../../reports/report-anatomy.md) for each output file.
+- [Troubleshooting](../../reference/troubleshooting.md) for stack or analysis failures.
 
 ## 1. Start the stack
 
@@ -182,3 +206,5 @@ You are complete when you can:
 - Compare at least one fault or recovery chapter with and without seasonality removal.
 - Describe what the PCA score adds and what it cannot settle.
 - Name one next check for a responder.
+
+**Next:** [Module 2: dependencies](../02-dependencies/README.md)

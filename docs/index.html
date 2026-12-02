@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PCA Lab | Documentation</title>
+  <link rel="stylesheet" href="modules/lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to documentation</a>
+  <header class="mast">
+    <div class="wrap">
+      <p class="brand">PCA Lab</p>
+      <h1>Learn from service evidence</h1>
+      <p class="intro">Choose a browser exercise, a live Docker lesson, or an offline notebook. Record the evidence, make a first explanation, choose help, and revisit the same result.</p>
+    </div>
+  </header>
+  <div class="layout wrap">
+    <nav aria-label="Documentation navigation">
+      <h2>Documentation</h2>
+      <ul>
+        <li><a href="#modules">Modules</a></li>
+        <li><a href="#start">Start</a></li>
+        <li><a href="#references">References</a></li>
+        <li><a href="#evidence">Evidence</a></li>
+      </ul>
+      <h2>Source</h2>
+      <ul>
+        <li><a href="README.md">Documentation README</a></li>
+        <li><a href="../README.md">Repository README</a></li>
+      </ul>
+    </nav>
+    <main id="main" tabindex="-1">
+      <section id="modules">
+        <h2>Modules</h2>
+        <div class="lesson-grid">
+          <article class="lesson-card">
+            <h2><a href="modules/00-first-on-call/en-US/index.html">Module 0: First on-call</a></h2>
+            <p>Read a recorded service slowdown and support a handoff with timestamps and raw measurements.</p>
+          </article>
+          <article class="lesson-card">
+            <h2><a href="modules/01-one-service/index.html">Module 1: One service</a></h2>
+            <p>See latency, CPU, and error faults in one demo service and a PCA reconstruction-error report.</p>
+          </article>
+          <article class="lesson-card">
+            <h2><a href="modules/02-dependencies/index.html">Module 2: Dependencies</a></h2>
+            <p>Find database and caller-side dependency evidence, retries, and breaker behavior.</p>
+          </article>
+          <article class="lesson-card">
+            <h2><a href="modules/03-regimes/index.html">Module 3: Regimes</a></h2>
+            <p>Separate healthy busy periods and scheduled jobs from incident-like changes.</p>
+          </article>
+          <article class="lesson-card">
+            <h2><a href="modules/04-morning/index.html">Module 4: The morning</a></h2>
+            <p>Trace user-facing symptoms across a batch, queue, worker, store, sync, and auth pipeline.</p>
+          </article>
+        </div>
+      </section>
+      <section id="start">
+        <h2>Start</h2>
+        <dl class="run-card">
+          <dt>Browser only</dt><dd>Open Module 0. It uses saved evidence and needs no Docker.</dd>
+          <dt>First live lesson</dt><dd>Start Module 1 after completing <a href="start/setup.html">setup</a>.</dd>
+          <dt>Offline code check</dt><dd>Run <code>lab.sh synthetic</code> or <code>lab.ps1 synthetic</code>.</dd>
+        </dl>
+      </section>
+      <section id="references">
+        <h2>References</h2>
+        <div class="lesson-grid">
+          <article class="lesson-card"><h2><a href="start/setup.html">Setup</a></h2><p>Prerequisites and Docker checks for Windows, macOS, Linux, and WSL.</p></article>
+          <article class="lesson-card"><h2><a href="reports/report-anatomy.html">Report anatomy</a></h2><p>Map run manifests, summary JSON, CSV scores, plots, and Grafana to the evidence question.</p></article>
+          <article class="lesson-card"><h2><a href="concepts/glossary.html">Glossary</a></h2><p>Canonical learner-facing names for measurements, features, baselines, and PCA terms.</p></article>
+          <article class="lesson-card"><h2><a href="modules/01-one-service/pca.html">PCA method</a></h2><p>How directions, standardization, reconstruction error, and thresholding work.</p></article>
+          <article class="lesson-card"><h2><a href="reference/commands.html">Command reference</a></h2><p>Stacks, load, scenarios, analysis, notebooks, tests, and cleanup.</p></article>
+          <article class="lesson-card"><h2><a href="reference/troubleshooting.html">Troubleshooting</a></h2><p>Docker, ports, Prometheus, run windows, baselines, and missing reports.</p></article>
+          <article class="lesson-card"><h2><a href="contributing/html-markdown-ownership.md">HTML and Markdown ownership</a></h2><p>Which format owns learner text, detailed commands, evidence values, and translations.</p></article>
+        </div>
+      </section>
+      <section id="evidence">
+        <h2>Two passes through evidence</h2>
+        <ol>
+          <li><strong>Observe and ask.</strong> Record a UTC run ID, local timestamp, raw measurement, unit, and first explanation or question.</li>
+          <li><strong>Choose help.</strong> Open only the hint or method page that answers the question raised by the observation.</li>
+          <li><strong>Revisit and explain.</strong> Return to the same run and measurement, revise the explanation, name uncertainty, and state the next check.</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
