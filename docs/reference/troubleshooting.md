@@ -111,7 +111,7 @@ Use `--run latest` or the exact UTC run ID:
 
 Do not use `--minutes` for a recorded scenario unless you intentionally want a lookback from the current moment.
 
-Review [Report anatomy](../reports/report-anatomy.md) and [the run manifest](../../reports/runs/) when manifests are available.
+Review [Report anatomy](../reports/report-anatomy.md) and, when available, the run manifest at `reports/runs/<run_id>.json`.
 
 ## Baseline rule is `first_fraction`
 
