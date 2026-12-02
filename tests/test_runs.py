@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from sre_pca import cli, core, runs, scenario
 
@@ -189,3 +190,63 @@ def test_minutes_lookback_still_ends_at_now(tmp_path):
     query_start = runs.parse_time(summary["query_start"])
     assert before - timedelta(seconds=2) <= query_end <= after + timedelta(seconds=2)
     assert query_end - query_start == timedelta(minutes=30)
+
+
+def test_analyze_can_write_frozen_and_refit_boundary_reports(tmp_path):
+    reports = tmp_path / "boundary"
+    assert cli.main([
+        "--source", "synthetic",
+        "--compare-refit",
+        "--reports-dir", str(reports),
+    ]) == 0
+
+    summary = json.loads((reports / "summary.json").read_text(encoding="utf-8"))
+    comparison = summary["boundary_comparison"]
+    assert comparison["refit_rule"] == "all_rows"
+    assert comparison["frozen_fingerprint"]
+    assert comparison["refit_fingerprint"]
+    assert comparison["frozen_fingerprint"] != comparison["refit_fingerprint"]
+
+    frozen = core.PCAModel.from_dict(
+        json.loads((reports / "frozen_model.json").read_text(encoding="utf-8"))
+    )
+    refit = core.PCAModel.from_dict(
+        json.loads((reports / "refit_model.json").read_text(encoding="utf-8"))
+    )
+    assert frozen.fingerprint() == comparison["frozen_fingerprint"]
+    assert refit.fingerprint() == comparison["refit_fingerprint"]
+
+    scores = pd.read_csv(reports / "scores.csv")
+    raw_metrics = pd.read_csv(reports / "raw_metrics.csv")
+    assert len(raw_metrics) == len(scores)
+    assert "req_rate" in raw_metrics
+    for column in (
+        "frozen_recon_error",
+        "frozen_top_contributor",
+        "frozen_status",
+        "refit_recon_error",
+        "refit_top_contributor",
+        "refit_status",
+        "boundary_status_changed",
+    ):
+        assert column in scores
+
+
+def test_refit_chapters_reject_synthetic_fallback_without_traceback(tmp_path, monkeypatch):
+    runs.begin_load("30m", 20, tmp_path, now=T0)
+    raw, faults = cli.core.synthetic.make_synthetic()
+    monkeypatch.setattr(
+        cli.core,
+        "load_metrics",
+        lambda *args, **kwargs: (raw, faults, "synthetic"),
+    )
+
+    with pytest.raises(SystemExit, match="fell back to synthetic data"):
+        cli.main([
+            "--source", "auto",
+            "--run", "latest",
+            "--runs-dir", str(tmp_path),
+            "--compare-refit",
+            "--refit-train-chapters", "baseline",
+            "--reports-dir", str(tmp_path / "reports"),
+        ])

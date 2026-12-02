@@ -1,0 +1,5 @@
+Module 5, Lesson 2: Archetypes and diversity
+
+At 2026-12-02 14:58:46 local, the frozen archetype residual was 76.345 versus threshold 2.965, so the latency row was outside the historical polytope.
+
+The all-row refit reduced the row residual to 1.437 and moved it inside threshold 3.462. This is evidence that refitting absorbed the bulk data, not proof of cause.
