@@ -568,3 +568,53 @@ def test_module1_shell_and_powershell_commands_are_paired():
     for shell, powershell in pairs:
         assert shell in lesson or shell in quickstart, shell
         assert powershell in lesson or powershell in quickstart, powershell
+
+
+def test_module5_boundary_lessons_and_report_contract_exist():
+    module_dir = ROOT / "docs" / "modules" / "05-boundaries"
+    required = (
+        "README.md",
+        "index.html",
+        "lesson-1-frozen-boundary.md",
+        "lesson-1-frozen-boundary.html",
+        "lesson-2-archetypes-diversity.md",
+        "lesson-2-archetypes-diversity.html",
+    )
+    for name in required:
+        assert (module_dir / name).is_file(), name
+
+    frozen_html = (module_dir / "lesson-1-frozen-boundary.html").read_text(encoding="utf-8")
+    archetype_html = (module_dir / "lesson-2-archetypes-diversity.html").read_text(encoding="utf-8")
+    for text in (
+        "The learner question",
+        "Run card",
+        "First pass",
+        "Choose help",
+        "Second pass",
+        "Save notes as text",
+    ):
+        assert text in frozen_html
+        assert text in archetype_html
+
+    root = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    module4 = (ROOT / "docs" / "modules" / "04-morning" / "index.html").read_text(encoding="utf-8")
+    assert "05-boundaries/index.html" in root
+    assert "../05-boundaries/index.html" in module4
+
+    schema = (ROOT / "docs" / "reference" / "report-schema.html").read_text(encoding="utf-8")
+    for text in (
+        "boundary_comparison",
+        "frozen_recon_error",
+        "refit_recon_error",
+        "frozen_status",
+        "refit_status",
+        "boundary_status_changed",
+        "raw_metrics.csv",
+        "archetype_scores.csv",
+        "diversity.json",
+    ):
+        assert text in schema
+
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    for script in ("sre-pca", "sre-archetypes", "sre-chaos-diversity"):
+        assert script in pyproject

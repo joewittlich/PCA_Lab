@@ -10,6 +10,8 @@ Notation (matches the chat):  x ~= mu + sigma * (z @ W.T)
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -316,6 +318,58 @@ class PCAModel:
     def loadings(self) -> pd.DataFrame:
         return pd.DataFrame(self.W, index=self.columns, columns=[f"PC{i + 1}" for i in range(self.k)])
 
+    def to_dict(self) -> dict:
+        """Serialize every coefficient needed to reproduce scores and plots."""
+        return {
+            "columns": list(self.columns),
+            "mu": self.mu.to_dict(),
+            "sigma": self.sigma.to_dict(),
+            "components": self.pca.components_.tolist(),
+            "explained_variance": self.pca.explained_variance_.tolist(),
+            "explained_variance_ratio": self.pca.explained_variance_ratio_.tolist(),
+            "k": int(self.k),
+            "threshold": float(self.threshold),
+            "threshold_quantile": float(self.threshold_quantile),
+            "meta": dict(self.meta),
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict) -> "PCAModel":
+        """Reopen a serialized model without fitting or changing coefficients."""
+        columns = [str(name) for name in payload["columns"]]
+        mu = pd.Series(payload["mu"], index=columns, dtype=float)
+        sigma = pd.Series(payload["sigma"], index=columns, dtype=float)
+        components = np.asarray(payload["components"], dtype=float)
+        explained_variance = np.asarray(payload["explained_variance"], dtype=float)
+        explained_variance_ratio = np.asarray(payload["explained_variance_ratio"], dtype=float)
+        pca = PCA()
+        pca.components_ = components
+        pca.explained_variance_ = explained_variance
+        pca.explained_variance_ratio_ = explained_variance_ratio
+        pca.n_components_ = components.shape[0]
+        pca.n_features_in_ = len(columns)
+        return cls(
+            columns=columns,
+            mu=mu,
+            sigma=sigma,
+            pca=pca,
+            k=int(payload["k"]),
+            threshold=float(payload["threshold"]),
+            threshold_quantile=float(payload["threshold_quantile"]),
+            meta=dict(payload.get("meta") or {}),
+        )
+
+    def fingerprint(self) -> str:
+        """Stable content hash for frozen-versus-refit and replay reports."""
+        payload = self.to_dict()
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def freeze_pca(model: PCAModel) -> PCAModel:
+    """Return an independent, coefficient-only copy of a fitted model."""
+    return PCAModel.from_dict(model.to_dict())
+
 
 def fit_pca(
     df_baseline: pd.DataFrame,
@@ -357,6 +411,65 @@ def score(model: PCAModel, df: pd.DataFrame) -> pd.DataFrame:
     out["top_contributor"] = contrib.idxmax(axis=1)
     out["anomaly"] = out["recon_error"] > model.threshold if np.isfinite(model.threshold) else False
     return out
+
+
+def boundary_status(scores: pd.DataFrame, threshold: float) -> pd.Series:
+    """Describe rows relative to a reconstruction boundary.
+
+    This is a PCA-specific geometric status, not a fault verdict. Values beyond the threshold
+    are outside the historical convention; values at or below it are inside.
+    """
+    if not np.isfinite(threshold):
+        return pd.Series("no-score", index=scores.index)
+    residual = scores["recon_error"]
+    status = pd.Series("inside", index=scores.index)
+    outside = residual > threshold
+    on = (residual <= threshold) & np.isclose(residual, threshold, rtol=1e-9, atol=1e-12)
+    status[outside] = "outside"
+    status[on] = "on"
+    return status
+
+
+def compare_pca_models(
+    frozen: PCAModel,
+    refit: PCAModel,
+    df: pd.DataFrame,
+) -> tuple[pd.DataFrame, dict]:
+    """Score frozen and bulk-refit PCA models without changing either model."""
+    frozen_scores = score(frozen, df)
+    refit_scores = score(refit, df)
+    frozen_status = boundary_status(frozen_scores, frozen.threshold)
+    refit_status = boundary_status(refit_scores, refit.threshold)
+    comparison = pd.DataFrame(index=df.index)
+    comparison["frozen_recon_error"] = frozen_scores["recon_error"]
+    comparison["frozen_top_contributor"] = frozen_scores["top_contributor"]
+    comparison["frozen_status"] = frozen_status
+    comparison["refit_recon_error"] = refit_scores["recon_error"]
+    comparison["refit_top_contributor"] = refit_scores["top_contributor"]
+    comparison["refit_status"] = refit_status
+    comparison["boundary_status_changed"] = frozen_status != refit_status
+
+    mu_delta = (frozen.mu - refit.mu).abs()
+    sigma_delta = (frozen.sigma - refit.sigma).abs()
+    summary = {
+        "frozen_fingerprint": frozen.fingerprint(),
+        "refit_fingerprint": refit.fingerprint(),
+        "frozen_k": int(frozen.k),
+        "refit_k": int(refit.k),
+        "k_changed": int(frozen.k) != int(refit.k),
+        "frozen_threshold": float(frozen.threshold),
+        "refit_threshold": float(refit.threshold),
+        "threshold_delta": float(refit.threshold - frozen.threshold),
+        "mean_absolute_delta": {
+            "mean": float(mu_delta.mean()),
+            "scale": float(sigma_delta.mean()),
+        },
+        "frozen_status_counts": frozen_status.value_counts().to_dict(),
+        "refit_status_counts": refit_status.value_counts().to_dict(),
+        "status_changed_count": int(comparison["boundary_status_changed"].sum()),
+        "status_changed_fraction": float(comparison["boundary_status_changed"].mean()),
+    }
+    return comparison, summary
 
 
 def inverse_from_pcs(model: PCAModel, z: list[float] | np.ndarray) -> pd.Series:

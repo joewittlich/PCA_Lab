@@ -30,6 +30,47 @@ def test_inverse_roundtrip_in_pc_plane():
     np.testing.assert_allclose(z_back, z, atol=1e-8)
 
 
+def test_model_roundtrip_preserves_frozen_coefficients():
+    df, _, _, model = _fit()
+    frozen = core.PCAModel.from_dict(model.to_dict())
+    np.testing.assert_allclose(frozen.W, model.W)
+    np.testing.assert_allclose(frozen.mu, model.mu)
+    np.testing.assert_allclose(frozen.sigma, model.sigma)
+    np.testing.assert_allclose(core.score(frozen, df)["recon_error"], core.score(model, df)["recon_error"])
+    assert frozen.fingerprint() == model.fingerprint()
+
+
+def test_freeze_pca_returns_independent_model_and_projection_does_not_mutate_it():
+    df, _, _, model = _fit()
+    frozen = core.freeze_pca(model)
+    before = frozen.fingerprint()
+    one_row = df.iloc[[0]].copy()
+    core.score(frozen, one_row)
+    assert frozen.fingerprint() == before
+    frozen.meta["changed"] = True
+    assert "changed" not in model.meta
+
+
+def test_boundary_status_and_model_comparison_are_reported_without_mutation():
+    df, _, base, model = _fit()
+    frozen = core.freeze_pca(model)
+    refit = core.fit_pca(df, threshold_quantile=model.threshold_quantile)
+    before = (frozen.fingerprint(), refit.fingerprint())
+    comparison, summary = core.compare_pca_models(frozen, refit, df)
+    assert set(comparison["frozen_status"]) <= {"inside", "on", "outside"}
+    assert set(comparison["refit_status"]) <= {"inside", "on", "outside"}
+    assert summary["frozen_fingerprint"] == before[0]
+    assert summary["refit_fingerprint"] == before[1]
+    assert 0 <= summary["status_changed_fraction"] <= 1
+
+
+def test_boundary_status_keeps_values_above_threshold_outside():
+    scores = pd.DataFrame({"recon_error": [5e-13, 0.0]}, index=pd.Index(["near", "exact"]))
+    status = core.boundary_status(scores, threshold=0.0)
+    assert status.loc["near"] == "outside"
+    assert status.loc["exact"] == "on"
+
+
 def test_origin_maps_to_baseline_mean():
     _, _, _, model = _fit()
     np.testing.assert_allclose(core.inverse_from_pcs(model, [0.0]).to_numpy(), model.mu.to_numpy())

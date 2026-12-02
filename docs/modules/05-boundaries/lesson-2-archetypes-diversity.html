@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Archetypes and diversity | Module 5 | PCA Lab</title>
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lesson</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab / Module 5</p><h1>Archetypes and diversity</h1><p class="intro">Read a convex mixture boundary and mechanism diversity as separate kinds of evidence.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Lesson navigation"><h2>On this page</h2><ul><li><a href="#question">Question</a></li><li><a href="#run">Run card</a></li><li><a href="#first-pass">First pass</a></li><li><a href="#help">Help</a></li><li><a href="#second-pass">Second pass</a></li></ul><h2>Module</h2><ul><li><a href="index.html">Overview</a></li><li><a href="lesson-1-frozen-boundary.html">Previous lesson</a></li><li><a href="../../../jWitt_scribbles/possible_future_module_partti-archetypal-analysis-explanation.md">Archetype explanation</a></li><li><a href="../../../jWitt_scribbles/note-archetype-boundary-and-new-data.md">Boundary and new-data note</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="question"><h2>The learner question</h2><p>Can later rows stay inside a historical mixture boundary, and does the observed mechanism set look broad or specialized?</p></section>
+      <section id="run"><h2>Run card</h2><dl class="run-card"><dt>Optional package</dt><dd><code>partipy</code></dd><dt>Archetype command</dt><dd><code>uv run sre-archetypes --compare-refit --n-archetypes 3</code></dd><dt>Diversity source</dt><dd>Morning chaos sidecar</dd><dt>Diversity command</dt><dd><code>uv run sre-chaos-diversity --run latest</code></dd><dt>Reports</dt><dd><code>archetype_scores.csv</code>, <code>diversity.json</code>, model JSON</dd></dl></section>
+      <section>
+        <h2>What you need</h2><ul><li>Complete Lesson 1 first.</li><li>Install the optional archetype extra.</li><li>Use a recorded or live chaos sidecar for mechanism diversity.</li></ul>
+        <pre><code>uv pip install -e ".[archetypes]"</code></pre>
+      </section>
+      <section id="first-pass"><h2>First pass: fit and project</h2><p>Run the synthetic archetype comparison, then record a frozen fingerprint, mixture residual, top archetype, weight, and boundary status.</p><pre><code>uv run sre-archetypes --source synthetic --compare-refit --n-archetypes 3 --reports-dir reports/module5-archetypes</code></pre><p>For a sidecar run, use <code>uv run sre-chaos-diversity --run latest --reports-dir reports/module5-diversity</code> and record mechanism counts and caller-impact bins.</p><label for="observation">One geometry result and one diversity result</label><textarea id="observation" rows="5"></textarea></section>
+      <section id="help"><h2>Choose help for your question</h2><details><summary>What does mixture residual mean?</summary><p>It is the distance from a row to the nearest convex combination of frozen archetypes. <code>boundary_status</code> asks whether that residual stays at or below the historical threshold.</p></details><details><summary>What does outside prove?</summary><p>Outside is a geometric fact. It does not name a mechanism or root cause.</p></details><details><summary>What does diversity summarize?</summary><p>Sidecar draws count mechanisms independently of PCA or archetype scores. The report shows caller impact, active mechanisms, co-occurrence, coverage, and a specialized-versus-mixed status.</p></details></section>
+      <section id="second-pass"><h2>Second pass: connect geometry and evidence</h2><p>Return to the same timestamp. Did the frozen boundary stay inside or move outside? Did a refit move archetypes? Did the sidecar name a mechanism that could explain caller impact? Did the hour look specialized or mixed?</p><label for="explanation">Revised explanation, uncertainty, and next check</label><textarea id="explanation" rows="5"></textarea><button type="button" id="save-notes">Save notes as text</button><p role="status"></p></section>
+      <section><h2>When you are done</h2><ul><li>Distinguish mixture residual from reconstruction error.</li><li>Explain why a bulk refit can move archetypes.</li><li>Explain one sidecar mechanism count.</li><li>Name at least one result that remains uncertain.</li></ul><div class="pager"><a href="lesson-1-frozen-boundary.html">Previous lesson</a><a href="index.html">Module overview</a></div></section>
+    </main>
+  </div>
+  <script>
+    const save=document.querySelector("#save-notes"),status=document.querySelector("[role=status]");
+    save.addEventListener("click",()=>{const text=["Module 5, Lesson 2: Archetypes and diversity",document.querySelector("#observation").value,document.querySelector("#explanation").value].join("\n\n");const url=URL.createObjectURL(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="module5-archetypes-diversity-notes.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent="Notes are ready to save.";});
+  </script>
+</body>
+</html>

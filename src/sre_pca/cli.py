@@ -104,6 +104,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--drop", default="", help="comma-separated descriptors to leave out, e.g. 'app_rss_mb,node_mem_used_frac'")
     p.add_argument("--features", choices=tuple(prom.FEATURE_SETS), default="app",
                    help="app is the original 11 descriptors; dependencies adds the module 2 series")
+    p.add_argument("--compare-refit", action="store_true",
+                   help="compare the frozen baseline fit with a separate bulk-refit fit")
+    p.add_argument("--refit-train-chapters", default=None,
+                   help="chapter names to use for the bulk-refit fit, separated by commas or spaces")
     p.add_argument("--reports-dir", default="reports")
     a = p.parse_args(argv)
 
@@ -149,6 +153,51 @@ def main(argv: list[str] | None = None) -> int:
     rule = base.attrs.get("baseline_rule", "first_fraction")
     model = core.fit_pca(df[base], var_target=a.var_target, n_components=a.k, threshold_quantile=a.quantile)
     scores = core.score(model, df)
+    boundary_comparison = None
+    boundary_summary = None
+    frozen_model = None
+    refit_model = None
+    refit_rule = None
+    if a.compare_refit:
+        refit_names = split_names(a.refit_train_chapters)
+        if refit_names:
+            if manifest is None:
+                raise SystemExit("--refit-train-chapters requires --run")
+            if used != "prometheus":
+                raise SystemExit(
+                    "--refit-train-chapters requires the run's Prometheus data; "
+                    "this analysis fell back to synthetic data"
+                )
+            try:
+                refit_mask = core.mask_from_chapters(
+                    df.index,
+                    manifest.get("chapters") or [],
+                    refit_names,
+                )
+            except ValueError as exc:
+                raise SystemExit(str(exc)) from exc
+            refit_rows = int(refit_mask.sum())
+            if refit_rows < 20:
+                raise SystemExit(f"--refit-train-chapters left {refit_rows} rows; need at least 20")
+            refit_model = core.fit_pca(
+                df[refit_mask],
+                var_target=a.var_target,
+                n_components=a.k,
+                threshold_quantile=a.quantile,
+            )
+            refit_rule = "chapters"
+        else:
+            refit_model = core.fit_pca(
+                df,
+                var_target=a.var_target,
+                n_components=a.k,
+                threshold_quantile=a.quantile,
+            )
+            refit_rule = "all_rows"
+        frozen_model = core.freeze_pca(model)
+        boundary_comparison, boundary_summary = core.compare_pca_models(frozen_model, refit_model, df)
+        boundary_summary["refit_rule"] = refit_rule
+        boundary_summary["refit_chapters"] = refit_names or None
     run_end = None
     scenario = (manifest or {}).get("scenario") or {}
     if used == "prometheus" and scenario.get("end"):
@@ -180,6 +229,15 @@ def main(argv: list[str] | None = None) -> int:
           f"threshold (q{a.quantile}) = {model.threshold:.3f}")
     print("\nloadings (first PCs):\n", model.loadings().round(2).to_string())
     print("\ndetection summary (fraction of samples flagged as anomalous):\n", ev.to_string(index=False))
+    if boundary_summary is not None:
+        print(
+            "\nboundary comparison:"
+            f"\n  frozen k={boundary_summary['frozen_k']} threshold={boundary_summary['frozen_threshold']:.3f}"
+            f" fingerprint={boundary_summary['frozen_fingerprint'][:12]}"
+            f"\n  refit k={boundary_summary['refit_k']} threshold={boundary_summary['refit_threshold']:.3f}"
+            f" fingerprint={boundary_summary['refit_fingerprint'][:12]}"
+            f"\n  status changed in {boundary_summary['status_changed_count']} rows"
+        )
     if chapters:
         print("\nchapters (flagged fraction, seconds to the first flag, contributors by flagged samples):")
         for chapter in chapters:
@@ -209,7 +267,11 @@ def main(argv: list[str] | None = None) -> int:
     fig.savefig(out / "recon_error.png", dpi=110)
     plots.raw_metrics(df, faults).savefig(out / "raw_metrics.png", dpi=90)
     plt.close("all")
-    scores.join(faults).to_csv(out / "scores.csv")
+    report_scores = scores.join(faults)
+    if boundary_comparison is not None:
+        report_scores = report_scores.join(boundary_comparison)
+    report_scores.to_csv(out / "scores.csv")
+    df.to_csv(out / "raw_metrics.csv")
     summary = {
         "source": used,
         "rows": len(df),
@@ -229,10 +291,22 @@ def main(argv: list[str] | None = None) -> int:
         "fault_intervals": core.fault_intervals(faults),
         "features": a.features,
     }
+    if boundary_comparison is not None and boundary_summary is not None:
+        summary["boundary_comparison"] = boundary_summary
+        (out / "frozen_model.json").write_text(
+            json.dumps(frozen_model.to_dict(), indent=2, default=str) + "\n",
+            encoding="utf-8",
+        )
+        (out / "refit_model.json").write_text(
+            json.dumps(refit_model.to_dict(), indent=2, default=str) + "\n",
+            encoding="utf-8",
+        )
     if chapters:
         summary["chapters"] = chapters
     (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str) + "\n", encoding="utf-8")
-    print(f"\nwrote {out}/pca_scree_scatter.png, recon_error.png, raw_metrics.png, scores.csv, summary.json")
+    print(f"\nwrote {out}/pca_scree_scatter.png, recon_error.png, raw_metrics.png, raw_metrics.csv, scores.csv, summary.json")
+    if boundary_comparison is not None:
+        print(f"wrote {out}/frozen_model.json, refit_model.json")
     return 0
 
 
