@@ -1,10 +1,25 @@
 # Module 4: the morning
 
-This module is a third stack. `up-morning` starts the morning pipeline next to the demo app. The demo app receives no morning load. The **SRE PCA Lab - Demo App** board stays idle. Use **SRE PCA Lab - Morning**. Its clock is the local time on this computer. The run id stays UTC.
+## The learner question
 
-`--features app` is the original 11 descriptors on the demo app. That is the wrong set for these runs. The lesson commands pass `morning-user` or `morning`.
+How do user-facing symptoms move across a batch, queue, worker, store, sync, auth, and black-box pipeline?
 
-Bring the module 1 or module 2 stack down before the first `up-morning`. Leave this stack up between the lessons. The load script is `load/load-morning.js`. Set `LOAD_SCRIPT` only for that load command. A plain `load` still runs `load/load.js`.
+This module is a third stack. `up-morning` starts the morning pipeline next to the demo app. The demo app receives no morning load. The **SRE PCA Lab - Demo App** board stays idle. Use **SRE PCA Lab - Morning**.
+
+The lesson commands pass `morning-user` or `morning`. `--features app` is the original 11 descriptors on the idle demo app and is the wrong feature set for these runs.
+
+Before starting, complete [live prerequisites](../../start/live-prerequisites.md). Bring Module 1 or Module 2 down before the first `up-morning`.
+
+## Run card
+
+| Setting | Module 4 value |
+|---|---|
+| Stack | `up-morning` |
+| Dashboard | **SRE PCA Lab - Morning** |
+| Load script | `load/load-morning.js` |
+| Feature sets | `morning-user` and `morning` |
+| Report directories | `reports/module4-*` |
+| Stop stack | `down-morning` |
 
 | Lesson | Time | Command | What you practice |
 |---|---|---|---|

@@ -2,6 +2,24 @@
 
 This is the second lesson of [Module 4](README.md). The question is how a user-facing failure can be the store, the black box, or the token. The user series show the symptom. The hop series are what separate them.
 
+## The learner question
+
+How can one user-facing symptom come from the store, a black-box file service, or the auth token?
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | `up-morning` |
+| Dashboard | **SRE PCA Lab - Morning** |
+| Load | `LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 80m 20` |
+| Scenario | `scenario --profile morning-hops` |
+| Comparisons | `morning-user` and `morning` |
+| Report directories | `reports/module4-hops-user/` and `reports/module4-hops/` |
+| Stop | `load-stop` |
+
+Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
 Use the same morning stack as lesson 1. If you brought it down, start it again with `up-morning` before the load. The dashboard is **SRE PCA Lab - Morning**.
 
 The pipeline is already on during the opening. That stretch is the baseline. The first regime or fault `ON` is `deadlock`, so `baseline_rule` `manifest` includes the healthy job.

@@ -8,6 +8,25 @@ This is one service. The chapters reproduce the shape of those incidents in the 
 
 Rebuild the demo app before the first long session, so the new fault endpoints are in the image. `up` does that. k6 reads `load/load.js` from the repository, so that file does not need an image rebuild.
 
+## The question
+
+How do retries, downstream timeout, and a lingering memory state change the service evidence and reconstruction-error explanation?
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | Module 1 core stack |
+| Dashboard | **SRE PCA Lab - Demo App** |
+| Load | `load-bg 3h30m 20` |
+| Scenario | `scenario --profile long` |
+| Feature set | `app`, the original 11 descriptors |
+| Analysis | `analyze --source prometheus --run RUN_ID --reports-dir reports/long-run` |
+| Optional comparison | `deseason stl --period 20` |
+| Stop | `load-stop`, then `down` |
+
+Before the lesson, complete [live prerequisites](../../start/live-prerequisites.md). Use [the report anatomy](../../reports/report-anatomy.md) for artifact names and [the glossary](../../concepts/glossary.md) for metric terms.
+
 ## 1. Start the stack
 
 Use the same `up` and `status` steps as the first session. Every Prometheus target should be `up`.
@@ -152,3 +171,14 @@ For a model release exercise, use the two reports to propose a decision and a ro
 ```
 
 Stop the stack with `down` when you are finished. That keeps the Prometheus history, so you can analyze this run later with `--run <run_id>`.
+
+## When you are done
+
+You are complete when you can:
+
+- Choose and revisit one retry, timeout, recovery, or memory-tail timestamp.
+- Support an observation with a raw measurement and unit.
+- Explain whether the manifest baseline and chapter table reflect a healthy loaded period.
+- Compare at least one fault or recovery chapter with and without seasonality removal.
+- Describe what the PCA score adds and what it cannot settle.
+- Name one next check for a responder.

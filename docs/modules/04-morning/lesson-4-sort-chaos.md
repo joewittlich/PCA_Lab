@@ -2,6 +2,25 @@
 
 This is the bonus lesson of [Module 4](README.md). Do it after lesson 3. The question is not which rectangle was on. There is no rectangle. The question is which 15-second bins hurt a catalog or checkout caller, and whether the fit you already have can name a mechanism that was able to do that.
 
+## The learner question
+
+Which 15-second bins hurt a caller, and whether a user fit or morning fit can name a mechanism that could cause that hurt.
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | `up-morning` |
+| Dashboard | **SRE PCA Lab - Morning** |
+| Load | `LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 90m 20` |
+| Scenario | `scenario --profile morning-chaos` |
+| Comparisons | `morning-user` and `morning` |
+| Judge | `sre-chaos-judge --run latest` |
+| Report directories | `reports/module4-chaos-*` |
+| Stop | `load-stop` |
+
+Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
 The pipeline stays on for the whole hour. Each armed publish attempt, worker loop, store slot, files attempt, and auth cycle draws on its own. A request whose token is still fresh does not draw. The batch interval is the job clock, not a draw. The draw is not a rate you can read off a chapter. The fault timeline on **SRE PCA Lab - Morning** stays empty. An empty timeline is not a healthy hour.
 
 This page does not ask you to guess the root cause. You run one sample. The judge compares the two fits to a record the score is not given.

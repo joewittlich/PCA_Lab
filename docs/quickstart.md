@@ -1,3 +1,3 @@
-# Moved
+# Quick start
 
-Lesson 1 of module 1 is [single faults](modules/01-one-service/lesson-1-single-faults.md).
+Use the [live quick start](start/quickstart.md) for the first Docker-based exercise.

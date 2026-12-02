@@ -2,6 +2,24 @@
 
 This is the third lesson of [Module 4](README.md). Do it after lesson 2. The question is what one score names when several transient faults are true in the same window, and what it cannot.
 
+## The learner question
+
+What can one reconstruction score name when several low-rate mechanisms overlap, and what can it not settle?
+
+## Run card
+
+| Setting | Value |
+|---|---|
+| Stack | `up-morning` |
+| Dashboard | **SRE PCA Lab - Morning** |
+| Load | `LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 100m 20` |
+| Scenario | `scenario --profile morning-open` |
+| Comparisons | `morning-user` and `morning` |
+| Report directories | `reports/module4-open-user/` and `reports/module4-open/` |
+| Stop | `load-stop`, then `down-morning` if finished |
+
+Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
 `open` is one labeled chapter. It is not seven hidden faults. The pipeline stays on. An auth failure in the middle of the chapter recovers before the chapter ends.
 
 Use the same morning stack. The dashboard is **SRE PCA Lab - Morning**.

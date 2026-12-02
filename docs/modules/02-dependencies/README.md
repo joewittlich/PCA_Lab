@@ -1,8 +1,23 @@
 # Module 2: dependencies
 
-Both lessons run on the demo service plus a database mock and a black-box external service. The analyzer, the run manifests, and the original 11 descriptors are the same ones module 1 uses. `--features dependencies` adds five series. The dashboard for this module is **SRE PCA Lab - Dependencies**.
+## The learner question
 
-Bring the module 1 stack down before the first `up-dependencies`. Leave this stack up between the lessons. Run `up-dependencies` again before lesson 2 so the app and the database mock pick up the wave and the breaker. Machine setup and the manifest window stay in the repository README.
+When a dependency fails, where should a learner look: inside the app, in database or external-hop measurements, or at the caller's view?
+
+Both lessons run on the demo service plus a database mock and a black-box external service. The analyzer, run manifests, and original 11 [features](../../concepts/glossary.md) remain the same as Module 1. `--features dependencies` adds five dependency series. The dashboard is **SRE PCA Lab - Dependencies**.
+
+Before starting, complete [live prerequisites](../../start/live-prerequisites.md). Bring the Module 1 stack down before `up-dependencies`. Leave this stack up between the lessons, and rebuild it before lesson 2 so the app and database mock receive the wave and breaker.
+
+## Run card
+
+| Setting | Module 2 value |
+|---|---|
+| Stack | `up-dependencies` |
+| Dashboard | **SRE PCA Lab - Dependencies** |
+| Load script | `load/load.js` |
+| Feature sets | `app` and `dependencies` |
+| Report directories | `reports/module2-short-*` or `reports/module2-long-*` |
+| Stop stack | `down-dependencies` |
 
 | Lesson | Time | Command | What you practice |
 |---|---|---|---|
