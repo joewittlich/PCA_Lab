@@ -1,5 +1,9 @@
 # Module 4, lesson 1: the job
 
+**Type:** Live lesson
+**Previous:** [Module 4 overview](README.md)
+**Next:** [Lesson 2: three hops](lesson-2-three-hops.md)
+
 This is the first lesson of [Module 4](README.md). The question is when the batch is the morning's work, and when a consumer that stops acknowledging turns that work into an incident.
 
 ## The learner question
@@ -19,6 +23,26 @@ When is the morning batch ordinary, and when does a consumer that stops acknowle
 | Stop | `load-stop`, then `down-morning` if finished |
 
 Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
+## What you need
+
+- Module 1 and Module 2 stacks are down.
+- `up-morning` is active and the morning dashboard is reachable.
+- `load/load-morning.js` is set only for the load command.
+- You will use `morning-user` and `morning` feature sets, not `app`.
+
+## What you will observe
+
+- A quiet user baseline.
+- A healthy morning pipeline.
+- A stuck consumer that leaves queue depth and catalog state changed.
+- How user and hop feature sets disagree or agree.
+
+## Where help is
+
+- [PCA method guide](../01-one-service/en-US/pca-method.md) for score and contributor interpretation.
+- [Report anatomy](../../reports/report-anatomy.md) for morning reports.
+- [Troubleshooting](../../reference/troubleshooting.md) for stack, feature-set, or report failures.
 
 User request rate is `user_req_rate`, in requests per second, summed across catalog and checkout. Queue depth is `queue_depth`, in messages waiting to be delivered. The dashboard **SRE PCA Lab - Morning** plots both. Its clock is the local time on this computer. The run id stays the id the scenario prints. In-flight on that dashboard is the raw gauge. The report column `user_inflight` is the one-minute average.
 
@@ -138,3 +162,14 @@ Stop the load when you are done with this run.
 ```
 
 Leave the morning stack up if you are going on to lesson 2.
+
+## When you are done
+
+You are complete when you can:
+
+- Point to quiet, batch, and stuck timestamps with units.
+- Explain why the job fit uses `batch-1` as training data.
+- Compare the user and hop fits on `stuck`.
+- Name one uncertainty and one next check.
+
+**Next:** [Lesson 2: three hops](lesson-2-three-hops.md)

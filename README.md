@@ -10,10 +10,12 @@ The repository is for learning and controlled experiments, not for assuming that
 
 Choose the shortest path that matches your goal:
 
-- **Practice a handoff without Docker:** [First on-call exercise](docs/first-on-call/en-US/index.html)
+- **Practice a handoff without Docker:** [Module 0: first on-call exercise](docs/modules/00-first-on-call/en-US/index.html)
 - **Run the first live lesson:** [Live quick start](docs/start/quickstart.md)
 - **Analyze without Docker:** `./scripts/lab.sh synthetic`
 - **Choose from all learning options:** [Documentation home](docs/README.md)
+- **Open a browser lesson site:** [Module 1](docs/modules/01-one-service/index.html), [Module 2](docs/modules/02-dependencies/index.html), [Module 3](docs/modules/03-regimes/index.html), [Module 4](docs/modules/04-morning/index.html)
+- **Open the browser documentation root:** [docs/index.html](docs/index.html)
 - **Understand PCA and reconstruction error:** [PCA for a new SRE](docs/modules/01-one-service/en-US/pca-method.md)
 - **Read a result:** [Report anatomy](docs/reports/report-anatomy.md)
 - **Understand the infrastructure:** [Technology stack](docs/technology-stack/README.md)
@@ -94,9 +96,9 @@ Grafana and lesson pages display the local time on the computer running the lab.
 
 ## Recorded and browser-only learning
 
-[The first-on-call exercise](docs/first-on-call/en-US/index.html) uses a browser and recorded evidence. It also includes facilitator and review material.
+[The first-on-call Module 0 exercise](docs/modules/00-first-on-call/en-US/index.html) uses a browser and recorded evidence. It also includes facilitator and review material.
 
-The browser report reader accepts `scores.csv` or `summary.json` selected by the learner. Use [recorded exercise review notes](docs/first-on-call/en-US/README.md) for facilitation and translation review.
+The browser report reader accepts `scores.csv` or `summary.json` selected by the learner. Use [recorded exercise review notes](docs/modules/00-first-on-call/en-US/README.md) for facilitation and translation review.
 
 ## Reference
 

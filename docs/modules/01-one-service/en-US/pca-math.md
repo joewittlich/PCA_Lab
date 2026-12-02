@@ -1,5 +1,9 @@
 # Math practice for PCA
 
+**Type:** Optional worked example
+**Prerequisite:** Basic arithmetic and graph reading
+**Related lesson:** [Module 1](../README.md)
+
 Allow about 25 minutes. Use paper or a calculator. You will read a small table, draw a pattern, and calculate one score. Start here if you are new to IT or want to review the math before [PCA for a new SRE](pca-method.md).
 
 **The service question:** The CPU is using 0.20 cores. Is that unusual for the traffic we have now? CPU use and request rate often rise together. We need both readings to answer.
@@ -80,4 +84,4 @@ For a deeper explanation of the calculation for other lines, see the [Khan Acade
 
 Open the [starter notebook](../../../../notebooks/sre_pca_starter.ipynb). In step 4, find the table of baseline means and scales. In step 5, read the direction weights, called loadings. In step 7, find the reconstruction error and threshold. The notebook uses more features and can keep more than one direction. The idea is the same: adjust for scale, project, and add the squared differences.
 
-In pairs, one person explains why the two new rows have different scores. The other names a check for user impact and one for capacity. On your own, write both answers. Then try the [offline prediction exercise](../../../first-on-call/en-US/direction.html) and see [how a team could automate these checks](pca-mlops.md).
+In pairs, one person explains why the two new rows have different scores. The other names a check for user impact and one for capacity. On your own, write both answers. Then try the [offline prediction exercise](../../00-first-on-call/en-US/direction.html) and see [how a team could automate these checks](pca-mlops.md).

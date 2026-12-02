@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Command reference | PCA Lab</title>
+  <link rel="stylesheet" href="../modules/lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to commands</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab</p><h1>Command reference</h1><p class="intro">Run stacks, load, scenarios, analysis, notebooks, and tests from the repository root.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Command navigation"><h2>Commands</h2><ul><li><a href="#stacks">Stacks</a></li><li><a href="#load">Load</a></li><li><a href="#analyze">Analyze</a></li><li><a href="#tests">Tests</a></li></ul><h2>References</h2><ul><li><a href="feature-sets.html">Feature sets</a></li><li><a href="report-schema.html">Report schema</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="stacks"><h2>Stacks</h2><table><thead><tr><th>Action</th><th>Bash</th><th>PowerShell</th></tr></thead><tbody><tr><td>Module 1</td><td><code>lab.sh up</code></td><td><code>lab.ps1 up</code></td></tr><tr><td>Module 2</td><td><code>lab.sh up-dependencies</code></td><td><code>lab.ps1 up-dependencies</code></td></tr><tr><td>Module 4</td><td><code>lab.sh up-morning</code></td><td><code>lab.ps1 up-morning</code></td></tr><tr><td>Status</td><td><code>lab.sh status</code></td><td><code>lab.ps1 status</code></td></tr><tr><td>Stop</td><td><code>lab.sh down</code></td><td><code>lab.ps1 down</code></td></tr></tbody></table></section>
+      <section id="load"><h2>Load and scenarios</h2><pre><code>./scripts/lab.sh load 40m 20
+./scripts/lab.sh scenario
+./scripts/lab.sh load-stop</code></pre><pre><code>.\scripts\lab.ps1 load 40m 20
+.\scripts\lab.ps1 scenario
+.\scripts\lab.ps1 load-stop</code></pre></section>
+      <section id="analyze"><h2>Analysis</h2><pre><code>./scripts/lab.sh analyze --source prometheus --run latest
+./scripts/lab.sh synthetic
+./scripts/lab.sh notebook</code></pre><pre><code>.\scripts\lab.ps1 analyze --source prometheus --run latest
+.\scripts\lab.ps1 synthetic
+.\scripts\lab.ps1 notebook</code></pre></section>
+      <section id="tests"><h2>Tests</h2><pre><code>./scripts/lab.sh test
+./scripts/lab.sh test-short
+./scripts/lab.sh test-dependencies</code></pre></section>
+      <section><div class="pager"><a href="../index.html">Documentation root</a><a href="troubleshooting.html">Troubleshooting</a></div></section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glossary | PCA Lab</title>
+  <link rel="stylesheet" href="../modules/lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to glossary</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab</p><h1>Glossary</h1><p class="intro">Canonical terms for measurements, runs, PCA, baselines, and reconstruction error.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Glossary navigation"><h2>Terms</h2><ul><li><a href="#evidence">Evidence terms</a></li><li><a href="#baseline">Baselines</a></li><li><a href="#pca">PCA terms</a></li><li><a href="#service">Service terms</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="evidence"><h2>Evidence terms</h2><dl class="run-card"><dt>Measurement</dt><dd>A raw or derived numeric value with units at a time.</dd><dt>Metric</dt><dd>A Prometheus time series.</dd><dt>Feature / descriptor</dt><dd>A measurement or series supplied to the PCA model.</dd><dt>Sample</dt><dd>One aligned row at one UTC timestamp.</dd><dt>Run</dt><dd>A load and scenario window with a UTC run ID.</dd><dt>Chapter</dt><dd>A named run interval, such as baseline or recovery.</dd></dl></section>
+      <section id="baseline"><h2>Baselines and evaluation</h2><dl class="run-card"><dt>Baseline</dt><dd>Known-normal rows used to fit means, scales, and directions.</dd><dt>Held-out normal</dt><dd>Unlabeled samples outside training used to estimate false flags.</dd><dt>Recovery row</dt><dd>A sample after a fault label clears but after effects can remain.</dd><dt>After-run sample</dt><dd>A sample later than the scenario end.</dd></dl></section>
+      <section id="pca"><h2>PCA terms</h2><dl class="run-card"><dt>Principal component</dt><dd>A direction of baseline variation.</dd><dt>Loading</dt><dd>A feature's weight on a principal component.</dd><dt>Component score</dt><dd>A sample's coordinate along a learned direction.</dd><dt>Residual</dt><dd>The standardized reading minus its reconstruction.</dd><dt>Reconstruction error / SPE</dt><dd>The sum of squared residuals. It has standardized squared units.</dd><dt>Anomaly threshold</dt><dd>The baseline error value above which a sample is flagged.</dd><dt>Top contributor</dt><dd>The feature with the largest squared residual in a sample.</dd></dl></section>
+      <section id="service"><h2>Service terms</h2><dl class="run-card"><dt>In-flight</dt><dd>Requests started but not finished.</dd><dt>Latency</dt><dd>Time to complete a request or call.</dd><dt>Error ratio</dt><dd>Fraction of requests with a selected error status.</dd><dt>Request rate</dt><dd>Completed requests per second.</dd><dt>Fault</dt><dd>An injected state or action that changes behavior.</dd><dt>Regime</dt><dd>A healthy or scheduled operating state that is not necessarily a fault.</dd></dl></section>
+      <section><div class="pager"><a href="../index.html">Documentation root</a><a href="../modules/01-one-service/pca.html">PCA method</a></div></section>
+    </main>
+  </div>
+</body>
+</html>

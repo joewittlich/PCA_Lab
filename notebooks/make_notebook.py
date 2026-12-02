@@ -11,9 +11,16 @@ cells = [
 Use PCA to ask whether related service measurements still move together as they did during training.
 Use request success and request time to check what users experience.
 
+**Lesson link:** [Module 1 HTML lesson 1](../docs/modules/01-one-service/lesson-1-single-faults.html)
+and [Module 1 Markdown lesson 1](../docs/modules/01-one-service/lesson-1-single-faults.md).
+
+**Learner question:** What changed in the service readings, and what evidence supports an explanation?
+Keep a UTC run ID, a local timestamp, one raw measurement, and its units while you score the run.
+
 The notebook aligns and cleans the measurements, optionally removes seasonality, then selects the
 baseline and fits the feature scales and principal components on that baseline. Read
 [PCA for a new SRE](../docs/modules/01-one-service/en-US/pca-method.md) for the history and a calculation you can do by hand.
+Use [Report anatomy](../docs/reports/report-anatomy.md) to map each plot and data file.
 
 If Prometheus isn't reachable (stack not running), it falls back to **synthetic data** so every cell still runs.
 The reusable logic lives in `src/sre_pca/` - this notebook shows the math step by step."""),
@@ -74,7 +81,9 @@ run. To evaluate an online detector, use preprocessing that only depends on obse
 **First pass.** After drawing the plot below, write down the printed source and one local time window.
 Record one reading with its units and describe what changed. If you removed seasonality, the plot shows
 adjusted values. Look up the original reading in `raw` at the same time. Write an initial explanation
-or a question. You can start with “I don’t know yet.” Keep this data in the notebook while you score it."""),
+or a question. You can start with “I don’t know yet.” Keep this data in the notebook while you score it.
+Use [the report anatomy](../docs/reports/report-anatomy.md) if you need help choosing the artifact for
+the observation."""),
     code("""frames = {}
 for name, item in loaded.items():
     frame = core.preprocess(item["raw"].drop(columns=DROP, errors="ignore"))
@@ -175,7 +184,10 @@ scores.loc[scores.anomaly, "top_contributor"].value_counts()"""),
 
 **Second pass.** Use the same source, local time window, and metric you noted in step 3. Compare the scored
 rows in that window with the earlier plot and your original reading. Revise your explanation. Name the raw reading that supports
-it, what the score adds, and what you still need to check about users.
+    it, what the score adds, and what you still need to check about users.
+
+    Use [the Module 1 HTML lesson](../docs/modules/01-one-service/lesson-1-single-faults.html) and
+    [Report anatomy](../docs/reports/report-anatomy.md) to return to the run and explain what remains uncertain.
 
 Pick component coordinates `t` and reconstruct the measurements in their original units.
 The cell below stores these coordinates in `z_point`.

@@ -2,11 +2,15 @@
 
 Module 1 asks how PCA reconstruction error changes a first investigation of one demo service.
 
-Both lessons use the same demo service, the original 11 [features](../../concepts/glossary.md), the **SRE PCA Lab - Demo App** Grafana dashboard, and `analyze --run latest`. Lesson 1 uses the default scenario. Lesson 2 uses `--profile long`.
+**Type:** Module overview
+**Previous:** [Module 0: first on-call](../00-first-on-call/README.md)
+**Live prerequisite:** [Live prerequisites](../../start/live-prerequisites.md)
+**Recorded alternative:** [First on-call handoff](../00-first-on-call/en-US/index.html)
+**Browser lesson site:** [Module 1 HTML index](index.html)
 
-Before a live lesson, complete [live prerequisites](../../start/live-prerequisites.md). Use [Choose an experience](../../start/choose-an-experience.md) if you need the browser-only or synthetic alternative.
+Both lessons use the same demo service, the original 11 [features](../../concepts/glossary.md), the **SRE PCA Lab - Demo App** Grafana dashboard, and `analyze --run latest`.
 
-Use [the Module 1 learner walkthrough](../../start/learner-walkthrough.md) if you are facilitating or want a single evidence checklist.
+Before choosing a lesson, use [Choose an experience](../../start/choose-an-experience.md). Use [the Module 1 learner walkthrough](../../start/learner-walkthrough.md) if you are facilitating or want one evidence checklist.
 
 ## Lessons
 
@@ -14,6 +18,22 @@ Use [the Module 1 learner walkthrough](../../start/learner-walkthrough.md) if yo
 |---|---|---|---|
 | [1. Single faults](lesson-1-single-faults.md) | About 40 minutes | When does one fault create an unusual combination of readings? | `scenario` |
 | [2. Combined faults](lesson-2-combined.md) | 3 hours of scenario, 3.5 hours of load | How do retries, timeout, recovery, and memory state change the explanation? | `scenario --profile long` |
+
+Lesson 1 is the prerequisite for Lesson 2. Run both lessons on the same app and report conventions.
+
+## Documents for this module
+
+| Document | Role | When to use it |
+|---|---|---|
+| [Lesson 1: single faults](lesson-1-single-faults.md) | Live lesson | Run one fault at a time and make a first report comparison |
+| [Lesson 2: combined faults](lesson-2-combined.md) | Live lesson | Compare retries, timeout, recovery, and a memory state |
+| [PCA for a new SRE](en-US/pca-method.md) | Learner method guide | Understand directions, loadings, reconstruction error, and report artifacts |
+| [Math practice for PCA](en-US/pca-math.md) | Optional worked example | Calculate a two-feature projection and reconstruction error |
+| [PCA experiment to an on-call tool](en-US/pca-mlops.md) | Operational follow-up | Plan repeatable tests, model review, and human decisions |
+| [First on-call handoff](../00-first-on-call/en-US/index.html) | Recorded learner exercise | Practice evidence and handoff without Docker |
+| [Facilitator and review notes](../00-first-on-call/en-US/README.md) | Facilitator guide | Lead or review the recorded exercise |
+
+The Markdown pages provide navigation and facilitation. The browser exercise provides the interactive learner experience. The guides explain PCA and operational use; they are optional help, not prerequisites for the first run.
 
 ## Run card
 
@@ -50,4 +70,4 @@ Use the combined faults lab to repeat this with a quiet gap and a fault chapter.
 
 Use [Report anatomy](../../reports/report-anatomy.md) to map each artifact to the evidence it supports. Use [Troubleshooting](../../reference/troubleshooting.md) if a stack, run window, or report is missing.
 
-If you are working without Docker, follow the [recorded on-call exercise](../../first-on-call/en-US/index.html). After you can explain a result, use [From a PCA experiment to an on-call tool](en-US/pca-mlops.md) to decide which checks a team could automate.
+If you are working without Docker, follow the [recorded on-call exercise](../00-first-on-call/en-US/index.html). After you can explain a result, use [From a PCA experiment to an on-call tool](en-US/pca-mlops.md) to decide which checks a team could automate.

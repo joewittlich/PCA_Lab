@@ -5,14 +5,22 @@ on:
     paths:
       - "README.md"
       - "docs/**"
+      - "notebooks/**"
       - "src/**/*.md"
       - "tests/test_documentation.py"
+      - "tests/test_notebook.py"
+      - "tests/test_lesson_localization.py"
+      - "tests/test_prediction_exercises.py"
   pull_request:
     paths:
       - "README.md"
       - "docs/**"
+      - "notebooks/**"
       - "src/**/*.md"
       - "tests/test_documentation.py"
+      - "tests/test_notebook.py"
+      - "tests/test_lesson_localization.py"
+      - "tests/test_prediction_exercises.py"
 
 jobs:
   markdown:
@@ -28,4 +36,4 @@ jobs:
         run: uv python install 3.12
 
       - name: Run documentation checks
-        run: uv run --locked pytest -q tests/test_documentation.py
+        run: uv run --locked pytest -q tests/test_documentation.py tests/test_lesson_localization.py tests/test_prediction_exercises.py tests/test_notebook.py

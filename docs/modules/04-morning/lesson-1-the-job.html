@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 1: The job | Module 4 | PCA Lab</title>
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lesson</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab / Module 4</p><h1>Lesson 1: the job</h1><p class="intro">Separate healthy morning work from a consumer that stops acknowledging it.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Lesson navigation"><h2>On this page</h2><ul><li><a href="#question">Question</a></li><li><a href="#run">Run card</a></li><li><a href="#first-pass">First pass</a></li><li><a href="#help">Help</a></li><li><a href="#second-pass">Second pass</a></li></ul>    <h2>Module</h2><ul><li><a href="index.html">Overview</a></li><li><a href="lesson-2-three-hops.html">Next lesson</a></li><li><a href="../../start/setup.html">Setup</a></li><li><a href="../../reports/report-anatomy.html">Report anatomy</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="question"><h2>The learner question</h2><p>When is the morning batch ordinary, and when does a consumer that stops acknowledging turn it into an incident?</p></section>
+      <section id="run">
+        <h2>Run card</h2>
+        <dl class="run-card"><dt>Stack</dt><dd><code>up-morning</code></dd><dt>Load</dt><dd><code>LOAD_SCRIPT=/scripts/load-morning.js lab.sh load-bg 70m 20</code></dd><dt>Scenario</dt><dd><code>scenario --profile morning</code></dd><dt>Comparisons</dt><dd><code>morning-user</code> and <code>morning --train-chapters batch</code></dd><dt>Stop</dt><dd><code>load-stop</code>, then <code>down-morning</code></dd></dl>
+      </section>
+      <section>
+        <h2>Scenario timeline</h2>
+        <table>
+          <thead><tr><th>Chapter</th><th>Length</th><th>What changes</th></tr></thead>
+          <tbody>
+            <tr><td>quiet</td><td>15 min</td><td>Morning pipeline off; user baseline</td></tr>
+            <tr><td>batch</td><td>15 min</td><td>Healthy pipeline on</td></tr>
+            <tr><td>stuck</td><td>10 min</td><td>Worker stops acknowledging; queue grows</td></tr>
+            <tr><td>tail</td><td>5 min</td><td>Unlabeled recovery chapter</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>What you need</h2>
+        <ul><li>Module 1 and Module 2 stacks are down.</li><li><code>up-morning</code> is active and the Morning dashboard is reachable.</li><li><code>load/load-morning.js</code> is set only for the load command.</li><li>Use <code>morning-user</code> and <code>morning</code>, not <code>app</code>.</li></ul>
+        <h2>What you will observe</h2>
+        <ul><li>A quiet user baseline.</li><li>A healthy morning pipeline.</li><li>A stuck consumer and rising queue depth.</li><li>How user-facing and hop feature sets differ.</li></ul>
+        <h2>Start and compare</h2>
+        <pre><code>Bash
+LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 70m 20
+./scripts/lab.sh scenario --profile morning
+./scripts/lab.sh analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-morning-user
+./scripts/lab.sh analyze --source prometheus --run latest --features morning --train-chapters batch --reports-dir reports/module4-morning-job
+
+PowerShell
+$env:LOAD_SCRIPT="/scripts/load-morning.js"
+.\scripts\lab.ps1 load-bg 70m 20
+Remove-Item Env:LOAD_SCRIPT
+.\scripts\lab.ps1 scenario --profile morning
+.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-morning-user
+.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning --train-chapters batch --reports-dir reports/module4-morning-job</code></pre>
+      </section>
+      <section id="first-pass">
+        <h2>First pass: observe and ask</h2>
+        <p>Write one timestamp in <code>quiet</code>, one in <code>batch</code>, and one in <code>stuck</code>. Include user request rate or queue depth with units.</p>
+        <label for="observation">Your observations or question</label><textarea id="observation" rows="5"></textarea>
+      </section>
+      <section id="help">
+        <h2>Choose help for your question</h2>
+        <details><summary>What changes in batch?</summary><p>The pipeline is healthy. The producer publishes and the worker writes the store while user traffic continues.</p></details>
+        <details><summary>What changes in stuck?</summary><p>The worker stops pulling. Queue depth rises, catalog reads of unpublished keys can return 404, and the pipeline stops moving work.</p></details>
+      </section>
+      <section id="second-pass">
+        <h2>Second pass: revisit and explain</h2>
+        <p>Compare the user and hop fits at the same timestamps. What did the user-facing fit call unusual, and what did the job fit call unusual?</p>
+        <label for="explanation">Revised explanation, uncertainty, and next check</label><textarea id="explanation" rows="5"></textarea><button type="button" id="save-notes">Save notes as text</button><p role="status"></p>
+      </section>
+      <section><h2>When you are done</h2><ul><li>Point to quiet, batch, and stuck timestamps with units.</li><li>Explain the job fit's chapter baseline.</li><li>Compare user and hop feature sets.</li><li>Name one uncertainty and next check.</li></ul><div class="pager"><a href="index.html">Module overview</a><a href="lesson-2-three-hops.html">Next lesson</a></div></section>
+      <h3>Stop and preserve</h3>
+      <pre><code>Bash
+./scripts/lab.sh load-stop
+# Keep up-morning for Lesson 2
+
+PowerShell
+.\scripts\lab.ps1 load-stop</code></pre>
+    </main>
+  </div>
+  <script>
+    const save=document.querySelector("#save-notes"),status=document.querySelector("[role=status]");
+    save.addEventListener("click",()=>{const text=["Module 4, Lesson 1: The job",document.querySelector("#observation").value,document.querySelector("#explanation").value].join("\n\n");const url=URL.createObjectURL(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="module4-lesson1-notes.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent="Notes are ready to save.";});
+  </script>
+</body>
+</html>

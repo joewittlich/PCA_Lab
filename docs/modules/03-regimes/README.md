@@ -1,5 +1,11 @@
 # Module 3: regimes
 
+**Type:** Module overview
+**Live prerequisite:** [Live prerequisites](../../start/live-prerequisites.md)
+**Previous module:** [Module 2: dependencies](../02-dependencies/README.md)
+**Next module:** [Module 4: the morning](../04-morning/README.md)
+**Browser lesson site:** [Module 3 HTML index](index.html)
+
 ## The learner question
 
 When is a healthy change in arrival rate or repeated job ordinary, and when does it look incident-like?
@@ -18,6 +24,16 @@ Before starting, complete [live prerequisites](../../start/live-prerequisites.md
 | Feature set | `app` |
 | Report directories | `reports/module3-day-*` or `reports/module3-batch*` |
 | Stop | `load-stop`, then `down` |
+
+## Documents for this module
+
+| Document | Role | When to use it |
+|---|---|---|
+| [Lesson 1: the busy day](lesson-1-busy-day.md) | Live lesson | Compare quiet and busy healthy traffic |
+| [Lesson 2: the job](lesson-2-the-job.md) | Live lesson | Compare quiet traffic with healthy and ill scheduled work |
+| [PCA method guide](../01-one-service/en-US/pca-method.md) | Learner method guide | Explain reconstruction error across operating regimes |
+| [Report anatomy](../../reports/report-anatomy.md) | Reference | Read manifest baselines and chapter results |
+| [Technology stack](../../technology-stack/run-and-report-lifecycle.md) | Infrastructure guide | Understand run windows and saved evidence |
 
 | Lesson | Time | Command | What you practice |
 |---|---|---|---|

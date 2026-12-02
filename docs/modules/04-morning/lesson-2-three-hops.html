@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 2: Three hops | Module 4 | PCA Lab</title>
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lesson</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab / Module 4</p><h1>Lesson 2: three hops</h1><p class="intro">Separate a store, black-box, or token failure from the user-facing symptom.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Lesson navigation"><h2>On this page</h2><ul><li><a href="#question">Question</a></li><li><a href="#run">Run card</a></li><li><a href="#first-pass">First pass</a></li><li><a href="#help">Help</a></li><li><a href="#second-pass">Second pass</a></li></ul>    <h2>Module</h2><ul><li><a href="index.html">Overview</a></li><li><a href="lesson-1-the-job.html">Previous lesson</a></li><li><a href="../../start/setup.html">Setup</a></li><li><a href="../../reports/report-anatomy.html">Report anatomy</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="question"><h2>The learner question</h2><p>How can one user-facing failure come from the store, black box, or auth token?</p></section>
+      <section id="run"><h2>Run card</h2><dl class="run-card"><dt>Stack</dt><dd><code>up-morning</code></dd><dt>Load</dt><dd><code>load-bg 80m 20</code></dd><dt>Scenario</dt><dd><code>scenario --profile morning-hops</code></dd><dt>Comparisons</dt><dd><code>morning-user</code> and <code>morning</code></dd><dt>Stop</dt><dd><code>load-stop</code></dd></dl></section>
+      <h3>Scenario timeline</h3>
+      <table><thead><tr><th>Chapter</th><th>Length</th><th>What changes</th></tr></thead><tbody><tr><td>morning</td><td>15 min</td><td>Healthy pipeline baseline</td></tr><tr><td>deadlock</td><td>8 min</td><td>Store lock and pool wait</td></tr><tr><td>after-deadlock</td><td>5 min</td><td>Recovery</td></tr><tr><td>files</td><td>8 min</td><td>Black-box files failures</td></tr><tr><td>after-files</td><td>5 min</td><td>Recovery</td></tr><tr><td>auth</td><td>8 min</td><td>Auth refresh failures</td></tr><tr><td>tail</td><td>6 min</td><td>Unlabeled tail</td></tr></tbody></table>
+      <section>
+        <h2>What you need</h2><ul><li>The morning stack is active.</li><li>The load uses <code>load/load-morning.js</code>.</li><li>Compare user-facing and hop-aware feature sets for the same run.</li></ul>
+        <h2>What you will observe</h2><ul><li>A store deadlock and pool wait.</li><li>Black-box files read or upsert failures.</li><li>Auth refresh failures.</li><li>Which hop series appear only in the wider fit.</li></ul>
+        <h2>Start and compare</h2>
+        <pre><code>Bash
+LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 80m 20
+./scripts/lab.sh scenario --profile morning-hops
+./scripts/lab.sh analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-hops-user
+./scripts/lab.sh analyze --source prometheus --run latest --features morning --reports-dir reports/module4-hops
+
+PowerShell
+$env:LOAD_SCRIPT="/scripts/load-morning.js"
+.\scripts\lab.ps1 load-bg 80m 20
+Remove-Item Env:LOAD_SCRIPT
+.\scripts\lab.ps1 scenario --profile morning-hops
+.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning-user --reports-dir reports/module4-hops-user
+.\scripts\lab.ps1 analyze --source prometheus --run latest --features morning --reports-dir reports/module4-hops</code></pre>
+      </section>
+      <section id="first-pass"><h2>First pass: observe and ask</h2><p>Record a timestamp in <code>deadlock</code>, <code>files</code>, and <code>auth</code>. Include one raw measurement and unit for each.</p><label for="observation">Your observations or questions</label><textarea id="observation" rows="5"></textarea></section>
+      <section id="help"><h2>Choose help for your question</h2><details><summary>Store hop</summary><p>Deadlock aborts one store transaction and can hold pool slots. Lock wait and pool wait are the relevant hop measurements.</p></details><details><summary>Files hop</summary><p>Read or upsert failures in the black-box files service appear in sync or checkout evidence.</p></details><details><summary>Auth hop</summary><p>Failed refreshes can leave callers with rejected or expired tokens and a user 401.</p></details></section>
+      <section id="second-pass"><h2>Second pass: revisit and explain</h2><p>Use the same timestamps and measurements in both fits. Which mechanism appears in a hop series that the user fit does not contain?</p><label for="explanation">Revised explanation, uncertainty, and next check</label><textarea id="explanation" rows="5"></textarea><button type="button" id="save-notes">Save notes as text</button><p role="status"></p></section>
+      <section><h2>When you are done</h2><ul><li>Point to raw measurements for all three hops.</li><li>Say which hop moved outside the user-facing fit.</li><li>Name one mechanism the score cannot settle.</li></ul><div class="pager"><a href="lesson-1-the-job.html">Previous lesson</a><a href="lesson-3-overlapping-morning.html">Next lesson</a></div></section>
+      <h3>Stop and preserve</h3>
+      <pre><code>Bash
+./scripts/lab.sh load-stop
+# Keep up-morning for Lesson 3
+
+PowerShell
+.\scripts\lab.ps1 load-stop</code></pre>
+    </main>
+  </div>
+  <script>
+    const save=document.querySelector("#save-notes"),status=document.querySelector("[role=status]");
+    save.addEventListener("click",()=>{const text=["Module 4, Lesson 2: Three hops",document.querySelector("#observation").value,document.querySelector("#explanation").value].join("\n\n");const url=URL.createObjectURL(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="module4-lesson2-notes.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent="Notes are ready to save.";});
+  </script>
+</body>
+</html>

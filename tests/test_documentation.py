@@ -94,10 +94,20 @@ def test_module1_pages_share_the_learning_template():
     assert "## Run card" in overview
     assert "## Follow one result" in overview
     assert "## When you are done" in overview
+    assert "## Documents for this module" in overview
+    assert "**Type:** Module overview" in overview
+    assert "**Live prerequisite:**" in overview
+    assert "**Recorded alternative:**" in overview
 
     for lesson in (single, combined):
-        assert "## The question" in lesson
+        assert "## The learner question" in lesson
         assert "## Run card" in lesson
+        assert "**Type:** Live lesson" in lesson
+        assert "**Previous:**" in lesson
+        assert "**Next:**" in lesson
+        assert "## What you need" in lesson
+        assert "## What you will observe" in lesson
+        assert "## Where help is" in lesson
         assert "## 4. First pass" in lesson or "### First pass: observe and ask" in lesson
         assert re.search(r"^#{2,4} .*Second pass:", lesson, re.MULTILINE)
         assert "## When you are done" in lesson
@@ -126,11 +136,42 @@ def test_all_module_overviews_and_lessons_share_the_core_template():
         overview = (module_dir / "README.md").read_text(encoding="utf-8")
         assert "## The learner question" in overview
         assert "## Run card" in overview
+        assert "## Documents for this module" in overview
+        assert "**Type:** Module overview" in overview
+        assert "**Live prerequisite:**" in overview
 
         for lesson in sorted(module_dir.glob("lesson-*.md")):
             text = lesson.read_text(encoding="utf-8")
             assert "## The learner question" in text, str(lesson.relative_to(ROOT))
             assert "## Run card" in text, str(lesson.relative_to(ROOT))
+            assert "**Type:** Live lesson" in text or "**Type:** Live bonus" in text, str(lesson.relative_to(ROOT))
+            assert "**Previous:**" in text, str(lesson.relative_to(ROOT))
+            assert "**Next:**" in text, str(lesson.relative_to(ROOT))
+            assert "## What you need" in text, str(lesson.relative_to(ROOT))
+            assert "## What you will observe" in text, str(lesson.relative_to(ROOT))
+            assert "## Where help is" in text, str(lesson.relative_to(ROOT))
+            assert "## When you are done" in text, str(lesson.relative_to(ROOT))
+
+
+def test_module0_recorded_exercise_is_presented_as_a_module():
+    module_dir = ROOT / "docs" / "modules" / "00-first-on-call"
+    overview = (module_dir / "README.md").read_text(encoding="utf-8")
+    assert "**Type:** Module overview" in overview
+    assert "**Next module:**" in overview
+    assert "## Documents for this module" in overview
+    assert "## When you are done" in overview
+
+    expected = (
+        "en-US/index.html",
+        "en-US/README.md",
+        "en-US/prediction-exercises.md",
+        "en-US/translation-guide.html",
+        "evidence/scores.csv",
+        "evidence/summary.json",
+        "localize.py",
+    )
+    for name in expected:
+        assert (module_dir / name).is_file(), name
 
 
 def test_report_artifacts_match_the_analysis_cli():
@@ -237,6 +278,276 @@ def test_technology_stack_matches_setup_and_infrastructure_files():
     assert ".venv" in python_page
     assert "UTC" in lifecycle_page
     assert "Local" in lifecycle_page
+
+
+def test_html_module_sites_have_indexes_and_lesson_pages():
+    modules = {
+        "01-one-service": (
+            "lesson-1-single-faults.html",
+            "lesson-2-combined-faults.html",
+        ),
+        "02-dependencies": (
+            "lesson-1-where-it-sits.html",
+            "lesson-2-wave-and-breaker.html",
+        ),
+        "03-regimes": (
+            "lesson-1-busy-day.html",
+            "lesson-2-the-job.html",
+        ),
+        "04-morning": (
+            "lesson-1-the-job.html",
+            "lesson-2-three-hops.html",
+            "lesson-3-overlapping-morning.html",
+            "lesson-4-sort-chaos.html",
+        ),
+    }
+
+    for module_name, lesson_names in modules.items():
+        module_dir = ROOT / "docs" / "modules" / module_name
+        assert (module_dir / "index.html").is_file(), module_name
+        for lesson_name in lesson_names:
+            lesson = module_dir / lesson_name
+            assert lesson.is_file(), str(lesson.relative_to(ROOT))
+            text = lesson.read_text(encoding="utf-8")
+            assert "<nav" in text, lesson_name
+            assert "First pass" in text, lesson_name
+            assert "Second pass" in text, lesson_name
+            assert "When you are done" in text, lesson_name
+
+
+def test_html_live_lessons_match_the_browser_parity_gate():
+    modules = {
+        "01-one-service": ("lesson-1-single-faults.html", "lesson-2-combined-faults.html"),
+        "02-dependencies": ("lesson-1-where-it-sits.html", "lesson-2-wave-and-breaker.html"),
+        "03-regimes": ("lesson-1-busy-day.html", "lesson-2-the-job.html"),
+        "04-morning": (
+            "lesson-1-the-job.html",
+            "lesson-2-three-hops.html",
+            "lesson-3-overlapping-morning.html",
+            "lesson-4-sort-chaos.html",
+        ),
+    }
+
+    for module_name, lesson_names in modules.items():
+        for lesson_name in lesson_names:
+            lesson = ROOT / "docs" / "modules" / module_name / lesson_name
+            text = lesson.read_text(encoding="utf-8")
+            assert "The learner question" in text, lesson_name
+            assert "Run card" in text, lesson_name
+            assert "Start" in text, lesson_name
+            assert "First pass" in text, lesson_name
+            assert "Choose help" in text, lesson_name
+            assert "Second pass" in text, lesson_name
+            assert "When you are done" in text, lesson_name
+            assert "Stop and preserve" in text, lesson_name
+            assert text.count("Scenario timeline") <= 1, lesson_name
+            assert text.count("Stop and preserve") <= 1, lesson_name
+
+
+def test_live_html_browser_structure():
+    module_dirs = (
+        ROOT / "docs" / "modules" / "01-one-service",
+        ROOT / "docs" / "modules" / "02-dependencies",
+        ROOT / "docs" / "modules" / "03-regimes",
+        ROOT / "docs" / "modules" / "04-morning",
+    )
+
+    for module_dir in module_dirs:
+        for html in module_dir.glob("*.html"):
+            text = html.read_text(encoding="utf-8")
+            assert '<meta name="viewport"' in text, html.relative_to(ROOT)
+            assert '<a class="skip"' in text, html.relative_to(ROOT)
+            assert '<link rel="stylesheet" href="../lesson.css">' in text, html.relative_to(ROOT)
+            assert "<nav" in text, html.relative_to(ROOT)
+            assert "<h1>" in text, html.relative_to(ROOT)
+            assert text.count("Stop and preserve") <= 1, html.relative_to(ROOT)
+            assert text.count("Scenario timeline") <= 1, html.relative_to(ROOT)
+
+
+def test_html_lesson_local_links_resolve():
+    missing = []
+    for html in (ROOT / "docs").rglob("*.html"):
+        text = html.read_text(encoding="utf-8")
+        for target in re.findall(r'(?:href|src)="([^"]+)"', text):
+            if target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            target = unquote(target.split("#", 1)[0])
+            if not target:
+                continue
+            resolved = (html.parent / target).resolve()
+            if not resolved.exists():
+                missing.append(f"{html.relative_to(ROOT)} -> {target}")
+
+    assert not missing, "Broken local HTML links:\n" + "\n".join(missing)
+
+
+def test_html_markdown_ownership_is_documented():
+    ownership = (
+        ROOT / "docs" / "contributing" / "html-markdown-ownership.md"
+    ).read_text(encoding="utf-8")
+    docs_index = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+    template = (
+        ROOT / "docs" / "contributing" / "lesson-template.md"
+    ).read_text(encoding="utf-8")
+
+    assert "Source of truth by content" in ownership
+    assert "HTML" in ownership
+    assert "Markdown" in ownership
+    assert "html-markdown-ownership.md" in docs_index
+    assert "HTML and Markdown ownership" in template
+
+
+def test_recorded_evidence_is_synchronized_across_html_and_markdown():
+    import csv
+    import json
+
+    module_dir = ROOT / "docs" / "modules" / "00-first-on-call"
+    scores = module_dir / "evidence" / "scores.csv"
+    summary = module_dir / "evidence" / "summary.json"
+    index = (module_dir / "en-US" / "index.html").read_text(encoding="utf-8")
+    guide = (module_dir / "en-US" / "README.md").read_text(encoding="utf-8")
+
+    with scores.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    data = json.loads(summary.read_text(encoding="utf-8"))
+
+    assert len(rows) == data["rows"] == 32
+    assert "1.102" in index
+    assert "117,321.909" in index
+    assert "279,907.366" in index
+    assert "22 training rows" in guide
+    assert "two held-out normal rows" in guide
+    assert "seven rows during one injected delay" in guide
+
+
+def test_feature_set_and_report_schema_html_match_implementation():
+    prom = (ROOT / "src" / "sre_pca" / "prom.py").read_text(encoding="utf-8")
+    cli = (ROOT / "src" / "sre_pca" / "cli.py").read_text(encoding="utf-8")
+    runs = (ROOT / "src" / "sre_pca" / "runs.py").read_text(encoding="utf-8")
+    scenario = (ROOT / "src" / "sre_pca" / "scenario.py").read_text(encoding="utf-8")
+    feature_page = (ROOT / "docs" / "reference" / "feature-sets.html").read_text(encoding="utf-8")
+    schema_page = (ROOT / "docs" / "reference" / "report-schema.html").read_text(encoding="utf-8")
+
+    for feature_set in ("app", "dependencies", "morning-user", "morning"):
+        assert f'"{feature_set}"' in prom, feature_set
+        assert feature_set in feature_page, feature_set
+
+    for field in (
+        "source",
+        "run_id",
+        "query_start",
+        "query_end",
+        "baseline_rule",
+        "train_chapters",
+        "fault_intervals",
+        "features",
+    ):
+        assert f'"{field}"' in cli, field
+        assert field in schema_page, field
+
+    sources = {
+        "run_id": runs,
+        "load": runs,
+        "scenario": runs,
+        "events": runs,
+        "chapters": scenario,
+    }
+    for manifest_field, source in sources.items():
+        assert manifest_field in source, manifest_field
+        assert manifest_field in schema_page, manifest_field
+
+
+def test_shared_html_reference_pages_exist():
+    required = (
+        "docs/index.html",
+        "docs/start/setup.html",
+        "docs/reports/report-anatomy.html",
+        "docs/concepts/glossary.html",
+        "docs/reference/commands.html",
+        "docs/reference/troubleshooting.html",
+        "docs/modules/01-one-service/pca.html",
+    )
+    for name in required:
+        assert (ROOT / name).is_file(), name
+
+
+def test_module1_html_lessons_have_full_lesson_flow():
+    lesson_dir = ROOT / "docs" / "modules" / "01-one-service"
+    single = (lesson_dir / "lesson-1-single-faults.html").read_text(encoding="utf-8")
+    combined = (lesson_dir / "lesson-2-combined-faults.html").read_text(encoding="utf-8")
+
+    for lesson in (single, combined):
+        assert "The learner question" in lesson
+        assert "Run card" in lesson
+        assert "First pass" in lesson
+        assert "Choose help" in lesson
+        assert "Second pass" in lesson
+        assert "When you are done" in lesson
+        assert "Save notes as text" in lesson
+
+    assert "lab.sh" in single
+    assert "lab.ps1" in single
+    assert "Alternative: shorter" not in single
+    assert "shorter session" in single.lower()
+    assert "test-short" in single
+    assert "seasonality" in combined
+
+
+def test_module0_recorded_evidence_is_synchronized():
+    import csv
+    import json
+
+    module_dir = ROOT / "docs" / "modules" / "00-first-on-call"
+    scores = module_dir / "evidence" / "scores.csv"
+    summary = module_dir / "evidence" / "summary.json"
+
+    assert (module_dir / "en-US" / "index.html").is_file()
+    assert scores.is_file()
+    assert summary.is_file()
+
+    with scores.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    data = json.loads(summary.read_text(encoding="utf-8"))
+
+    assert len(rows) == 32
+    assert data["detection"]
+    windows = {item["window"]: item for item in data["detection"]}
+    assert windows["baseline (train)"]["samples"] == 22
+
+
+def test_starter_notebook_links_to_the_html_lesson_and_report_anatomy():
+    import json
+
+    notebook_path = ROOT / "notebooks" / "sre_pca_starter.ipynb"
+    notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+    markdown = "\n".join(
+        "".join(cell.get("source", []))
+        for cell in notebook["cells"]
+        if cell["cell_type"] == "markdown"
+    )
+
+    assert "Module 1 HTML lesson 1" in markdown
+    assert "Report anatomy" in markdown
+    assert "**First pass.**" in markdown
+    assert "**Second pass.**" in markdown
+
+
+def test_chaos_notebook_has_first_and_second_pass_prompts():
+    import json
+
+    notebook_path = ROOT / "notebooks" / "module4_chaos_run.ipynb"
+    notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+    markdown = "\n".join(
+        "".join(cell.get("source", []))
+        for cell in notebook["cells"]
+        if cell["cell_type"] == "markdown"
+    )
+
+    assert "**Learner question:**" in markdown
+    assert "**First pass.**" in markdown
+    assert "Second pass: return to the bin" in markdown
+    assert "Module 4 HTML lesson" in markdown
+    assert "Report anatomy" in markdown
 
 
 def test_module1_shell_and_powershell_commands_are_paired():

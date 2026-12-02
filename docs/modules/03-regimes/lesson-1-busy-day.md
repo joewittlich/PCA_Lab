@@ -1,5 +1,9 @@
 # Module 3, lesson 1: the busy day
 
+**Type:** Live lesson
+**Previous:** [Module 3 overview](README.md)
+**Next:** [Lesson 2: the job](lesson-2-the-job.md)
+
 This is the first lesson of [Module 3](README.md). Module 1 and module 2 stay as they are. This lesson stays on one service.
 
 ## The learner question
@@ -19,6 +23,25 @@ When does a busier healthy stretch look incident-like, and what changes after re
 | Stop | `load-stop`, then `down` if finished |
 
 Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
+## What you need
+
+- The dependency stack is down.
+- The Module 1 app is rebuilt for arrival and batch controls.
+- `load/load-day.js` is set only for the load command.
+- Two terminals are available.
+
+## What you will observe
+
+- A healthy quiet level and a healthy four-times-busy level.
+- Whether reconstruction error flags high traffic.
+- Whether seasonality removal changes the busy chapter.
+
+## Where help is
+
+- [PCA method guide](../01-one-service/en-US/pca-method.md) for reconstruction error and relationship changes.
+- [Report anatomy](../../reports/report-anatomy.md) for baseline, score, and chapter tables.
+- [Troubleshooting](../../reference/troubleshooting.md) for stack or time-window failures.
 
 The question is when a busier healthy stretch looks like an incident. The 5-minute sine from module 1 stays. Under it, arrivals sit at the usual level, then at four times that level, then back. Nothing in this lesson returns HTTP 500s on purpose.
 
@@ -152,3 +175,14 @@ The scenario finishes before the load does. Stop k6 when you are done reading.
 ```
 
 Leave the stack up if you are going on to lesson 2.
+
+## When you are done
+
+You are complete when you can:
+
+- Point to quiet and busy timestamps with request rate units.
+- Explain why `baseline_rule` is `manifest`.
+- Compare busy chapters with and without seasonality removal.
+- Name what a missed flag or surprising score would contribute to the explanation.
+
+**Next:** [Lesson 2: the job](lesson-2-the-job.md)

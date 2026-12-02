@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Report anatomy | PCA Lab</title>
+  <link rel="stylesheet" href="../modules/lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to report guide</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab</p><h1>Report anatomy</h1><p class="intro">Trace one result from a UTC run and local timestamp to its raw measurement, baseline, score, and chapter evidence.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Report navigation"><h2>Artifacts</h2><ul><li><a href="#chain">Evidence chain</a></li><li><a href="#manifest">Run manifest</a></li><li><a href="#summary">Summary</a></li><li><a href="#scores">Scores CSV</a></li><li><a href="#plots">Plots</a></li><li><a href="#grafana">Grafana</a></li></ul><h2>References</h2><ul><li><a href="../reference/report-schema.html">Report schema</a></li><li><a href="../reference/feature-sets.html">Feature sets</a></li></ul><h2>Next</h2><ul><li><a href="../modules/01-one-service/index.html">Module 1</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="chain"><h2>Start with the evidence chain</h2><ol><li>Choose a local timestamp and raw measurement.</li><li>Record the UTC run ID.</li><li>Open <code>summary.json</code> to verify source, baseline, threshold, and features.</li><li>Find the nearest row in <code>scores.csv</code>.</li><li>Compare the score plot and raw-metric plot.</li><li>Return to request success or latency and revise the explanation.</li></ol></section>
+      <section id="manifest"><h2>Run manifest</h2><p>Location: <code>reports/runs/&lt;run_id&gt;.json</code>. It records load and scenario windows, chapter intervals, events, and run ID. It does not contain every raw metric.</p></section>
+      <section id="summary"><h2>Summary JSON</h2><p>Location: <code>reports/summary.json</code>. It records source, query and data windows, baseline bounds and rule, component count, threshold, features, fault intervals, detection counts, and chapters.</p></section>
+      <section id="scores"><h2>Scores CSV</h2><p>Location: <code>reports/scores.csv</code>. Useful columns are <code>recon_error</code>, <code>anomaly</code>, <code>top_contributor</code>, and fault flags.</p><p>A top contributor identifies the largest residual to investigate. It does not prove the cause.</p></section>
+      <section id="plots"><h2>Plots</h2><table><thead><tr><th>File</th><th>Use</th></tr></thead><tbody><tr><td><code>recon_error.png</code></td><td>Score over time and threshold crossings</td></tr><tr><td><code>raw_metrics.png</code></td><td>Underlying descriptors and fault shading</td></tr><tr><td><code>pca_scree_scatter.png</code></td><td>Variance, components, and PC1/PC2 position</td></tr></tbody></table></section>
+      <section id="grafana"><h2>Grafana</h2><p>Grafana is the live view. It uses the local computer clock. node-exporter on Docker Desktop reports the Linux VM, not the Windows or macOS host directly.</p></section>
+      <section><h2>Trace one result</h2><div class="pager"><a href="../index.html">Documentation root</a><a href="../modules/01-one-service/index.html">Start Module 1</a></div></section>
+    </main>
+  </div>
+</body>
+</html>

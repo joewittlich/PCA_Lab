@@ -1,5 +1,9 @@
 # Module 2, lesson 2: the wave and the breaker
 
+**Type:** Live lesson
+**Previous:** [Lesson 1: where it sits](lesson-1-where-it-sits.md)
+**Next:** [Module 3: regimes](../03-regimes/README.md)
+
 This is the second lesson of [Module 2](README.md). Run it after [lesson 1](lesson-1-where-it-sits.md). Module 1's `--profile long` stays as it is. This lesson does not repeat the scan, the lock, or the black box.
 
 ## The learner question
@@ -19,6 +23,26 @@ What changes when a database error wave uses retries, and when the later breaker
 | Stop | `load-stop`, then `down-dependencies` |
 
 Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
+## What you need
+
+- Complete Lesson 1 and rebuild the dependency stack.
+- Keep the same load and feature-set settings used in Lesson 1.
+- Two terminals are available.
+- The breaker test is not running at the same time as this lesson.
+
+## What you will observe
+
+- Database errors rising and easing while retries and client retries remain active.
+- A breaker that returns 503 responses quickly.
+- The difference between waiting and failing fast.
+- Whether dependency or app series explain each chapter.
+
+## Where help is
+
+- [PCA method guide](../01-one-service/en-US/pca-method.md) for reconstruction error and chapter contributors.
+- [Report anatomy](../../reports/report-anatomy.md) for report comparisons.
+- [Troubleshooting](../../reference/troubleshooting.md) for live-stack and run-window problems.
 
 The question is what failing fast changes. In module 1, retries plus a downstream timeout held requests until the service was at about 100% HTTP 5xx, latency near 1.5 seconds, and in-flight above 30, with app CPU still low. Here the fault is the database. One chapter lets retries run. A later chapter turns the breaker on and leaves it on until that chapter ends.
 
@@ -176,3 +200,14 @@ On `breaker` the error ratio was about 69%, mean latency about 2.4 ms, app p95 a
 ```
 
 To return to module 1, start it again with `up`.
+
+## When you are done
+
+You are complete when you can:
+
+- Compare a retry-wave timestamp and a breaker timestamp with raw units.
+- Explain why the breaker can have a low wait and a high error ratio.
+- Say what the PCA score adds to in-flight, latency, and error evidence.
+- Name one uncertainty and one next check.
+
+**Next:** [Module 3: regimes](../03-regimes/README.md)

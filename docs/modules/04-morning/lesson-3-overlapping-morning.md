@@ -1,5 +1,9 @@
 # Module 4, lesson 3: the overlapping morning
 
+**Type:** Live lesson
+**Previous:** [Lesson 2: three hops](lesson-2-three-hops.md)
+**Next:** [Bonus: how do we sort chaos](lesson-4-sort-chaos.md)
+
 This is the third lesson of [Module 4](README.md). Do it after lesson 2. The question is what one score names when several transient faults are true in the same window, and what it cannot.
 
 ## The learner question
@@ -19,6 +23,25 @@ What can one reconstruction score name when several low-rate mechanisms overlap,
 | Stop | `load-stop`, then `down-morning` if finished |
 
 Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
+## What you need
+
+- Complete Lesson 2 before this open-mechanism lesson.
+- The morning stack is active.
+- The load uses `load/load-morning.js`.
+- You will compare `morning-user` and `morning` fits.
+
+## What you will observe
+
+- One open chapter containing several low-rate mechanisms.
+- What a wider feature set names.
+- Which mechanism combinations remain ambiguous.
+
+## Where help is
+
+- [PCA method guide](../01-one-service/en-US/pca-method.md) for score limits.
+- [Report anatomy](../../reports/report-anatomy.md) for report comparison.
+- [Troubleshooting](../../reference/troubleshooting.md) for morning-stack or feature-set failures.
 
 `open` is one labeled chapter. It is not seven hidden faults. The pipeline stays on. An auth failure in the middle of the chapter recovers before the chapter ends.
 
@@ -94,6 +117,17 @@ Use the same run and the two measurements you wrote.
 Does the series the morning fit named belong to either of the mechanisms you saw? Name one thing that was true in the window and that this one score does not settle. The page does not have a single root cause the score was supposed to find.
 
 Stop the load when you are done. Bring the stack down when you are done with the module.
+
+## When you are done
+
+You are complete when you can:
+
+- Name at least two mechanisms visible in raw measurements.
+- Explain what the morning fit named.
+- Say what the one score cannot settle.
+- Name one user-impact check and one uncertainty.
+
+**Next:** [Bonus: how do we sort chaos](lesson-4-sort-chaos.md)
 
 ```powershell
 .\scripts\lab.ps1 load-stop

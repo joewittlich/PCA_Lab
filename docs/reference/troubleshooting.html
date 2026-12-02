@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting | PCA Lab</title>
+  <link rel="stylesheet" href="../modules/lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to troubleshooting</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab</p><h1>Troubleshooting</h1><p class="intro">Start with the smallest symptom check, preserve reports and run manifests, and avoid destructive resets until evidence is saved.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Troubleshooting navigation"><h2>Problems</h2><ul><li><a href="#docker">Docker</a></li><li><a href="#ports">Ports</a></li><li><a href="#targets">Prometheus targets</a></li><li><a href="#window">Run window</a></li><li><a href="#baseline">Baseline</a></li><li><a href="#synthetic">Synthetic fallback</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="docker"><h2>Docker is not running</h2><p>Start Docker Desktop or the Docker service. On Linux, verify group membership and use <code>newgrp docker</code> after re-login if needed.</p></section>
+      <section id="ports"><h2>A port is already allocated</h2><p>Copy <code>.env.example</code> to <code>.env</code>, change the host port, and set matching <code>PROM_URL</code> or <code>APP_URL</code> in the shell.</p></section>
+      <section id="targets"><h2>A Prometheus target is down</h2><p>Wait 30 seconds after startup, run <code>status</code>, and inspect <code>lab.sh logs &lt;service&gt;</code> or <code>lab.ps1 logs &lt;service&gt;</code>.</p></section>
+      <section id="window"><h2>The wrong run or time window</h2><p>Use <code>--run latest</code> or the exact run ID. Use <code>--minutes</code> only for a fresh lookback from now, not a recorded scenario window.</p></section>
+      <section id="baseline"><h2>The baseline rule is first_fraction</h2><p>The manifest baseline had fewer than 20 usable samples after the margin. Confirm that the earlier loaded stretch was healthy and long enough.</p></section>
+      <section id="synthetic"><h2>Source is synthetic</h2><p>Prometheus was unavailable or empty. Use <code>--source prometheus</code> to make the live-data failure explicit. Use <code>synthetic</code> only for intentional offline work.</p></section>
+      <section><div class="pager"><a href="../index.html">Documentation root</a><a href="../start/setup.html">Setup</a></div></section>
+    </main>
+  </div>
+</body>
+</html>

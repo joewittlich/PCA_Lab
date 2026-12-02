@@ -1,5 +1,9 @@
 # Module 4, lesson 2: three hops
 
+**Type:** Live lesson
+**Previous:** [Lesson 1: the job](lesson-1-the-job.md)
+**Next:** [Lesson 3: the overlapping morning](lesson-3-overlapping-morning.md)
+
 This is the second lesson of [Module 4](README.md). The question is how a user-facing failure can be the store, the black box, or the token. The user series show the symptom. The hop series are what separate them.
 
 ## The learner question
@@ -19,6 +23,26 @@ How can one user-facing symptom come from the store, a black-box file service, o
 | Stop | `load-stop` |
 
 Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
+## What you need
+
+- The morning stack is active.
+- The load uses `load/load-morning.js`.
+- You will compare `morning-user` and `morning` fits.
+- One run includes the deadlock, files, and auth chapters.
+
+## What you will observe
+
+- A store lock and pool wait.
+- A files or black-box failure.
+- An auth refresh failure.
+- Which hop series are visible only in the wider fit.
+
+## Where help is
+
+- [PCA method guide](../01-one-service/en-US/pca-method.md) for reconstruction evidence.
+- [Report anatomy](../../reports/report-anatomy.md) for both report directories.
+- [Troubleshooting](../../reference/troubleshooting.md) for morning-stack or feature-set failures.
 
 Use the same morning stack as lesson 1. If you brought it down, start it again with `up-morning` before the load. The dashboard is **SRE PCA Lab - Morning**.
 
@@ -109,3 +133,14 @@ Stop the load when you are done with this run.
 ```
 
 Leave the morning stack up if you are going on to lesson 3.
+
+## When you are done
+
+You are complete when you can:
+
+- Point to one raw measurement for deadlock, files, and auth chapters.
+- Say which hop moved outside the user-facing fit.
+- Compare both fits against the same timestamp.
+- Name one mechanism the score cannot settle.
+
+**Next:** [Lesson 3: the overlapping morning](lesson-3-overlapping-morning.md)

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 1: Where it sits | Module 2 | PCA Lab</title>
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lesson</a>
+  <header class="mast"><div class="wrap">
+    <p class="brand">PCA Lab / Module 2</p>
+    <h1>Lesson 1: where it sits</h1>
+    <p class="intro">Compare app residuals with database and caller-side external measurements.</p>
+  </div></header>
+  <div class="layout wrap">
+    <nav aria-label="Lesson navigation">
+      <h2>On this page</h2>
+      <ul><li><a href="#question">Question</a></li><li><a href="#run">Run card</a></li><li><a href="#first-pass">First pass</a></li><li><a href="#help">Help</a></li><li><a href="#second-pass">Second pass</a></li></ul>
+      <h2>Module</h2>
+      <ul><li><a href="index.html">Overview</a></li><li><a href="lesson-2-wave-and-breaker.html">Next lesson</a></li><li><a href="../../start/setup.html">Setup</a></li><li><a href="../../reports/report-anatomy.html">Report anatomy</a></li><li><a href="../../reference/troubleshooting.html">Troubleshooting</a></li></ul>
+    </nav>
+    <main id="main" tabindex="-1">
+      <section id="question">
+        <h2>The learner question</h2>
+        <p>How do database and external faults appear in app, database, and caller-side measurements?</p>
+      </section>
+      <section id="run">
+        <h2>Run card</h2>
+        <dl class="run-card">
+          <dt>Stack</dt><dd><code>up-dependencies</code></dd>
+          <dt>Load</dt><dd><code>load 50m 20</code></dd>
+          <dt>Scenario</dt><dd><code>scenario --profile dependencies</code></dd>
+          <dt>Comparisons</dt><dd><code>--features app</code> and <code>--features dependencies</code></dd>
+          <dt>Stop</dt><dd><code>down-dependencies</code></dd>
+        </dl>
+        <h3>Scenario timeline</h3>
+        <table>
+          <thead><tr><th>Chapter</th><th>Length</th><th>What changes</th></tr></thead>
+          <tbody>
+            <tr><td>baseline</td><td>10 min</td><td>Faults off; healthy training window</td></tr>
+            <tr><td>db-scan</td><td>5 min</td><td>Database sleeps in proportion to table size</td></tr>
+            <tr><td>recovery-scan</td><td>3 min</td><td>Fault off</td></tr>
+            <tr><td>db-lock</td><td>5 min</td><td>Database pool slots stay held</td></tr>
+            <tr><td>recovery-lock</td><td>3 min</td><td>Fault off</td></tr>
+            <tr><td>external</td><td>5 min</td><td>Caller-side external latency and errors increase</td></tr>
+            <tr><td>recovery-external</td><td>5 min</td><td>Fault off, scenario complete</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Start and analyze</h2>
+        <pre><code>Bash
+./scripts/lab.sh down
+./scripts/lab.sh up-dependencies
+./scripts/lab.sh load 50m 20
+./scripts/lab.sh scenario --profile dependencies
+./scripts/lab.sh analyze --source prometheus --run latest --features app --reports-dir reports/module2-short-app
+./scripts/lab.sh analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-short
+
+PowerShell
+.\scripts\lab.ps1 down
+.\scripts\lab.ps1 up-dependencies
+.\scripts\lab.ps1 load 50m 20
+.\scripts\lab.ps1 scenario --profile dependencies
+.\scripts\lab.ps1 analyze --source prometheus --run latest --features app --reports-dir reports/module2-short-app
+.\scripts\lab.ps1 analyze --source prometheus --run latest --features dependencies --reports-dir reports/module2-short</code></pre>
+        <p>Use <code>--features app</code> for the Module 1 view and <code>--features dependencies</code> for the database and caller-side external series.</p>
+        <table>
+          <thead><tr><th>Chapter</th><th>Length</th><th>Question</th></tr></thead>
+          <tbody>
+            <tr><td>db-scan</td><td>5 min</td><td>Does query time or in-flight state explain the result?</td></tr>
+            <tr><td>db-lock</td><td>5 min</td><td>Do callers wait while app CPU stays low?</td></tr>
+            <tr><td>external</td><td>5 min</td><td>Does caller-side latency or external error ratio identify the change?</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>What you need</h2>
+        <ul>
+          <li>Module 1 is down and the dependency stack is active.</li>
+          <li>Two terminals are available.</li>
+          <li>The dependency dashboard and Prometheus targets are reachable.</li>
+        </ul>
+        <h2>What you will observe</h2>
+        <ul>
+          <li>A slow database scan.</li>
+          <li>Database lock wait and pool pressure.</li>
+          <li>Caller-side external latency and failures.</li>
+          <li>App-only and dependency-aware PCA contributors.</li>
+        </ul>
+      </section>
+      <section id="first-pass">
+        <h2>First pass: observe and ask</h2>
+        <p>Record the run ID, a local timestamp, and a raw measurement with units from the dependency dashboard.</p>
+        <label for="observation">Your observation or question</label>
+        <textarea id="observation" rows="4"></textarea>
+      </section>
+      <section id="help">
+        <h2>Choose help for your question</h2>
+        <details><summary>What does a database scan change?</summary><p>The database query sleeps in proportion to table size. Pool use can stay low; query time and caller latency are the readings to compare.</p></details>
+        <details><summary>What does a database lock change?</summary><p>Callers wait for pool slots. In-flight requests can rise while app CPU stays low.</p></details>
+        <details><summary>What does the external chapter change?</summary><p>The demo app measures the caller's latency and error ratio for the external service. The external service itself does not publish those fit series.</p></details>
+      </section>
+      <section id="second-pass">
+        <h2>Second pass: revisit and explain</h2>
+        <p>Compare app-only and dependency-aware fits for the same timestamp. Say whether the named contributor is a dependency series or an app leftover.</p>
+        <label for="explanation">Revised explanation, uncertainty, and next check</label>
+        <textarea id="explanation" rows="5"></textarea>
+        <button type="button" id="save-notes">Save notes as text</button>
+        <p role="status"></p>
+      </section>
+      <section>
+        <h2>When you are done</h2>
+        <ul><li>Point to a timestamp and raw unit.</li><li>Explain why <code>baseline_rule</code> is <code>manifest</code>.</li><li>Name one dependency contributor and one uncertainty.</li></ul>
+        <details>
+          <summary>Recorded example: 20261128T210537Z</summary>
+          <p>In this completed run, both fits used <code>baseline_rule=manifest</code>. The lock chapter named <code>inflight</code> on 18 of 20 samples in both fits. The dependency fit named <code>external_lat_p95</code> on 19 of 20 external samples. This is one example, not a predicted result for every run.</p>
+        </details>
+        <h3>Stop and preserve</h3>
+        <pre><code>Bash
+./scripts/lab.sh down-dependencies
+
+PowerShell
+.\scripts\lab.ps1 down-dependencies</code></pre>
+        <div class="pager"><a href="index.html">Module overview</a><a href="lesson-2-wave-and-breaker.html">Next lesson</a></div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const save=document.querySelector("#save-notes"),status=document.querySelector("[role=status]");
+    save.addEventListener("click",()=>{const text=["Module 2, Lesson 1: Where it sits",document.querySelector("#observation").value,document.querySelector("#explanation").value].join("\n\n");const url=URL.createObjectURL(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="module2-lesson1-notes.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent="Notes are ready to save.";});
+  </script>
+</body>
+</html>

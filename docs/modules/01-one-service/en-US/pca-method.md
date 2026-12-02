@@ -1,5 +1,9 @@
 # PCA for a new SRE
 
+**Type:** Learner method guide
+**Where it helps:** Live report, recorded report, or notebook
+**Related lesson:** [Module 1](../README.md)
+
 ## What is PCA?
 
 **Principal component analysis (PCA)** finds new axes for a set of measurements. Picture a scatterplot of CPU use and request rate. If the points form a long band, the first new axis points along that band. It points in the direction in which the readings spread out the most. That axis is the **first principal component**. Each next component points at a right angle to the earlier ones and captures as much of the remaining spread as it can.
@@ -100,4 +104,4 @@ Work with a partner or answer both roles by yourself. The first responder reads 
 1. Run the [single faults lesson](../lesson-1-single-faults.md) to connect the model to a known change in the service.
 2. Run the [combined faults lesson](../lesson-2-combined.md) to compare delay, retries, and memory use across chapters.
 3. Work through the [starter notebook](../../../../notebooks/sre_pca_starter.ipynb) to inspect the scaling, loadings, projection, and inverse transform.
-4. Open the [offline lesson](../../../first-on-call/en-US/index.html) for a recorded handoff and three short prediction cases. For the fixed-input comparison between PCA and simple bounds, run `uv run python -m sre_pca.benchmark` from the repository root.
+4. Open the [offline Module 0 lesson](../../00-first-on-call/en-US/index.html) for a recorded handoff and three short prediction cases. For the fixed-input comparison between PCA and simple bounds, run `uv run python -m sre_pca.benchmark` from the repository root.

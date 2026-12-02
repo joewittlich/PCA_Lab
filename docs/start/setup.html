@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setup | PCA Lab</title>
+  <link rel="stylesheet" href="../modules/lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to setup</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab</p><h1>Live prerequisites</h1><p class="intro">Install Git, Docker, Compose, and uv or a Python virtual environment before starting a live lesson.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Setup navigation"><h2>On this page</h2><ul><li><a href="#requirements">Requirements</a></li><li><a href="#windows">Windows</a></li><li><a href="#macos">macOS</a></li><li><a href="#linux">Linux</a></li><li><a href="#verify">Verify</a></li><li><a href="#ports">Ports</a></li></ul><h2>Next</h2><ul><li><a href="../modules/01-one-service/index.html">Module 1</a></li><li><a href="live-prerequisites.md">Detailed Markdown setup</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="requirements"><h2>Required tools</h2><table><thead><tr><th>Tool</th><th>Purpose</th></tr></thead><tbody><tr><td>Git</td><td>Get and update the repository.</td></tr><tr><td>Docker</td><td>Run the demo, Prometheus, Grafana, OTel, node exporter, and k6 containers.</td></tr><tr><td>Docker Compose v2</td><td>Start named stacks and override files.</td></tr><tr><td>uv or .venv</td><td>Install Python 3.12 and project dependencies.</td></tr></tbody></table><p>The first image build can take several minutes and use about 1.5 GB of images. Plan for roughly 4 GB of Docker memory and 3 GB of disk.</p></section>
+      <section id="windows"><h2>Windows</h2><p>Open an administrator PowerShell to bootstrap:</p><pre><code>cd C:\dev\PCA_Lab
+powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1</code></pre><p>Start Docker Desktop after the reboot or install, wait for Engine running, open a normal PowerShell, and use <code>.\scripts\lab.ps1</code>.</p><p>Docker Desktop uses a WSL 2 backend. Virtualization must be enabled in BIOS/UEFI.</p></section>
+      <section id="macos"><h2>macOS</h2><pre><code>cd ~/dev/PCA_Lab
+./scripts/bootstrap.sh
+open -a Docker</code></pre><p>Docker Desktop is the default. OrbStack or Colima can provide Docker Compose on supported systems.</p></section>
+      <section id="linux"><h2>Linux</h2><pre><code>cd ~/dev/PCA_Lab
+./scripts/bootstrap.sh
+newgrp docker</code></pre><p>The script installs Docker Engine and Compose when needed. You may need to log out and back in after Docker group membership changes.</p></section>
+      <section id="verify"><h2>Verify Docker</h2><pre><code>docker info
+docker compose version</code></pre><p>Both commands must succeed before starting a live lesson.</p></section>
+      <section id="ports"><h2>Default ports</h2><table><thead><tr><th>Service</th><th>Port</th></tr></thead><tbody><tr><td>Grafana</td><td>3000</td></tr><tr><td>Prometheus</td><td>9090</td></tr><tr><td>Demo app</td><td>8000</td></tr><tr><td>node-exporter</td><td>9100</td></tr></tbody></table><p>Copy <code>.env.example</code> to <code>.env</code> to change host ports. Set matching <code>PROM_URL</code> or <code>APP_URL</code> for later commands.</p></section>
+      <section><h2>Next</h2><div class="pager"><a href="../index.html">Documentation root</a><a href="../modules/01-one-service/index.html">Start Module 1</a></div></section>
+    </main>
+  </div>
+</body>
+</html>

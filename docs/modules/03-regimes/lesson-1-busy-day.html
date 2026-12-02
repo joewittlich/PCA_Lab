@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 1: Busy day | Module 3 | PCA Lab</title>
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lesson</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab / Module 3</p><h1>Lesson 1: the busy day</h1><p class="intro">Separate healthy busyness from incident-like reconstruction error.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Lesson navigation">
+      <h2>On this page</h2><ul><li><a href="#question">Question</a></li><li><a href="#run">Run card</a></li><li><a href="#first-pass">First pass</a></li><li><a href="#help">Help</a></li><li><a href="#second-pass">Second pass</a></li></ul>
+      <h2>Module</h2><ul><li><a href="index.html">Overview</a></li><li><a href="lesson-2-the-job.html">Next lesson</a></li><li><a href="../../start/setup.html">Setup</a></li><li><a href="../../reports/report-anatomy.html">Report anatomy</a></li></ul>
+    </nav>
+    <main id="main" tabindex="-1">
+      <section id="question"><h2>The learner question</h2><p>When does a busier healthy stretch look incident-like, and what changes after removing the repeating envelope?</p></section>
+      <section id="run">
+        <h2>Run card</h2>
+        <dl class="run-card"><dt>Stack</dt><dd>Module 1 core stack</dd><dt>Load</dt><dd><code>LOAD_SCRIPT=/scripts/load-day.js lab.sh load-bg 1h40m 20</code></dd><dt>Scenario</dt><dd><code>scenario --profile day</code></dd><dt>Comparisons</dt><dd>Manifest baseline and <code>deseason stl --period 120</code></dd><dt>Stop</dt><dd><code>load-stop</code>, then <code>down</code></dd></dl>
+      </section>
+      <section>
+        <h2>Scenario timeline</h2>
+        <table>
+          <thead><tr><th>Chapter</th><th>Length</th><th>What changes</th></tr></thead>
+          <tbody>
+            <tr><td>quiet</td><td>15 min</td><td>Arrival scale 1; training window</td></tr>
+            <tr><td>busy</td><td>15 min</td><td>Arrival scale 4; no injected errors</td></tr>
+            <tr><td>quiet-2</td><td>15 min</td><td>Arrival scale 1 again</td></tr>
+            <tr><td>busy-2</td><td>15 min</td><td>Arrival scale 4 again</td></tr>
+            <tr><td>close</td><td>10 min</td><td>Arrival scale 1; unlabeled tail</td></tr>
+          </tbody>
+        </table>
+        <details>
+          <summary>Recorded example: 20261130T025102Z</summary>
+          <p>This run used <code>baseline_rule=manifest</code>. The manifest fit kept 5 components and flagged 53 of 60 <code>busy</code> samples. The deseasoned fit kept 2 components and flagged 8 of 60. Use this as one example, not a prediction for every run.</p>
+        </details>
+      </section>
+      <section>
+        <h2>What you need</h2>
+        <ul><li>Bring the dependency stack down.</li><li>Set <code>LOAD_SCRIPT=/scripts/load-day.js</code> only for the load command.</li><li>Keep one local timestamp in quiet and one in busy.</li></ul>
+        <h2>What you will observe</h2>
+        <ul><li>A healthy arrival scale of 1 and 4.</li><li>A 5-minute sine inside both levels.</li><li>Whether the manifest fit and deseasoned fit call busy unusual.</li></ul>
+        <h2>Start and compare</h2>
+        <pre><code>Bash
+LOAD_SCRIPT=/scripts/load-day.js ./scripts/lab.sh load-bg 1h40m 20
+./scripts/lab.sh scenario --profile day
+./scripts/lab.sh analyze --source prometheus --run latest --reports-dir reports/module3-day
+./scripts/lab.sh analyze --source prometheus --run latest --deseason stl --period 120 --reports-dir reports/module3-day-deseason
+
+PowerShell
+$env:LOAD_SCRIPT="/scripts/load-day.js"
+.\scripts\lab.ps1 load-bg 1h40m 20
+Remove-Item Env:LOAD_SCRIPT
+.\scripts\lab.ps1 scenario --profile day
+.\scripts\lab.ps1 analyze --source prometheus --run latest --reports-dir reports/module3-day
+.\scripts\lab.ps1 analyze --source prometheus --run latest --deseason stl --period 120 --reports-dir reports/module3-day-deseason</code></pre>
+      </section>
+      <section id="first-pass">
+        <h2>First pass: observe and ask</h2>
+        <p>Record one quiet timestamp and one busy timestamp. Write request rate in requests per second and note whether error ratio moved.</p>
+        <label for="observation">Your observations or question</label><textarea id="observation" rows="5"></textarea>
+      </section>
+      <section id="help">
+        <h2>Choose help for your question</h2>
+        <details><summary>What is quiet versus busy?</summary><p>The arrival scale moves from 1 to 4. The service remains healthy; it is the same service at a larger arrival level.</p></details>
+        <details><summary>What does period 120 remove?</summary><p>It removes the quiet-plus-busy envelope across 30 minutes at a 15-second step. Period 20 removes the 5-minute sine instead.</p></details>
+      </section>
+      <section id="second-pass">
+        <h2>Second pass: revisit and explain</h2>
+        <p>Return to the same run and request rates. Compare the manifest and deseasoned chapter tables. Did busy remain flagged?</p>
+        <label for="explanation">Revised explanation, evidence, uncertainty, and next check</label><textarea id="explanation" rows="5"></textarea><button type="button" id="save-notes">Save notes as text</button><p role="status"></p>
+      </section>
+      <section><h2>When you are done</h2><ul><li>Point to quiet and busy timestamps with units.</li><li>Explain why baseline training ends before busy.</li><li>Compare at least one period choice.</li></ul><div class="pager"><a href="index.html">Module overview</a><a href="lesson-2-the-job.html">Next lesson</a></div></section>
+      <h3>Stop and preserve</h3>
+      <pre><code>Bash
+./scripts/lab.sh load-stop
+# Keep the stack up for Lesson 2
+
+PowerShell
+.\scripts\lab.ps1 load-stop</code></pre>
+    </main>
+  </div>
+  <script>
+    const save=document.querySelector("#save-notes"),status=document.querySelector("[role=status]");
+    save.addEventListener("click",()=>{const text=["Module 3, Lesson 1: Busy day",document.querySelector("#observation").value,document.querySelector("#explanation").value].join("\n\n");const url=URL.createObjectURL(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="module3-lesson1-notes.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent="Notes are ready to save.";});
+  </script>
+</body>
+</html>

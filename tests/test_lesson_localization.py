@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-LESSON = Path(__file__).resolve().parents[1] / "docs" / "first-on-call"
+LESSON = Path(__file__).resolve().parents[1] / "docs" / "modules" / "00-first-on-call"
 
 
 class LocalizationTest(unittest.TestCase):

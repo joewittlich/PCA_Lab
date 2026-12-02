@@ -1,5 +1,9 @@
 # Module 4, bonus: how do we sort chaos
 
+**Type:** Live bonus
+**Previous:** [Lesson 3: the overlapping morning](lesson-3-overlapping-morning.md)
+**Next:** [Module 4 overview](README.md)
+
 This is the bonus lesson of [Module 4](README.md). Do it after lesson 3. The question is not which rectangle was on. There is no rectangle. The question is which 15-second bins hurt a catalog or checkout caller, and whether the fit you already have can name a mechanism that was able to do that.
 
 ## The learner question
@@ -20,6 +24,26 @@ Which 15-second bins hurt a caller, and whether a user fit or morning fit can na
 | Stop | `load-stop` |
 
 Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](../../reports/report-anatomy.md), and [the glossary](../../concepts/glossary.md) when setup or metric names need clarification.
+
+## What you need
+
+- Complete Lesson 3 before the chaos bonus.
+- The load returns before the scenario starts.
+- Both fits use `morning-user` and `morning`.
+- The UTC run ID and entropy seed are recorded.
+
+## What you will observe
+
+- One local bin that may hurt a catalog or checkout caller.
+- How the user and morning fits classify that bin.
+- Whether either fit can name an able mechanism.
+
+## Where help is
+
+- [PCA method guide](../01-one-service/en-US/pca-method.md) for score behavior.
+- [Report anatomy](../../reports/report-anatomy.md) for report files.
+- [Chaos judge](../../../src/sre_pca/chaos_judge.py) for result classification.
+- [Troubleshooting](../../reference/troubleshooting.md) for stack or judge failures.
 
 The pipeline stays on for the whole hour. Each armed publish attempt, worker loop, store slot, files attempt, and auth cycle draws on its own. A request whose token is still fresh does not draw. The batch interval is the job clock, not a draw. The draw is not a rate you can read off a chapter. The fault timeline on **SRE PCA Lab - Morning** stays empty. An empty timeline is not a healthy hour.
 
@@ -102,3 +126,14 @@ Stop the load when you are done with this run.
 ```
 
 Leave the morning stack up only if you still want the other lessons. The scenario's reset turns the draws off.
+
+## When you are done
+
+You are complete when you can:
+
+- State the run ID and the printed seed.
+- Read one local bin in both fit outcomes.
+- Explain at least one lost or ambiguous result.
+- Say what fault-timeline information was not used for the bin.
+
+**Next:** [Module 4 overview](README.md)

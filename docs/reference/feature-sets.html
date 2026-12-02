@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feature sets | PCA Lab</title>
+  <link rel="stylesheet" href="../modules/lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to feature sets</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab</p><h1>Feature sets</h1><p class="intro">Choose a descriptor set that matches the lesson, service stack, and question.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Feature set navigation"><h2>Sets</h2><ul><li><a href="#app">app</a></li><li><a href="#dependencies">dependencies</a></li><li><a href="#morning-user">morning-user</a></li><li><a href="#morning">morning</a></li></ul><h2>Next</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="../reports/report-anatomy.html">Report anatomy</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="app"><h2><code>app</code></h2><p>Use the original 11 application and host descriptors for Modules 1 and 3.</p><table><thead><tr><th>Descriptor</th><th>Meaning</th></tr></thead><tbody><tr><td><code>req_rate</code></td><td>Request completion rate</td></tr><tr><td><code>error_ratio</code></td><td>Fraction of HTTP 5xx responses</td></tr><tr><td><code>lat_p50</code></td><td>Median request latency</td></tr><tr><td><code>lat_p95</code></td><td>95th-percentile request latency</td></tr><tr><td><code>lat_mean</code></td><td>Mean request latency</td></tr><tr><td><code>inflight</code></td><td>One-minute in-flight average</td></tr><tr><td><code>app_cpu</code></td><td>Demo-app CPU seconds per second</td></tr><tr><td><code>app_rss_mb</code></td><td>Demo-app resident memory in MB</td></tr><tr><td><code>node_cpu_busy</code></td><td>Host or Docker-VM CPU busy fraction</td></tr><tr><td><code>node_load1</code></td><td>Host or Docker-VM one-minute load</td></tr><tr><td><code>node_mem_used_frac</code></td><td>Host or Docker-VM memory used fraction</td></tr></tbody></table></section>
+      <section id="dependencies"><h2><code>dependencies</code></h2><p>Use the original 11 descriptors plus database and caller-side external series for Module 2.</p><table><thead><tr><th>Descriptor</th><th>Meaning</th></tr></thead><tbody><tr><td><code>db_query_p95</code></td><td>Database query p95 latency</td></tr><tr><td><code>db_lock_wait</code></td><td>Database lock wait p95</td></tr><tr><td><code>db_pool_used_frac</code></td><td>Database pool use fraction</td></tr><tr><td><code>external_lat_p95</code></td><td>Caller-side external latency p95</td></tr><tr><td><code>external_error_ratio</code></td><td>Caller-side external error fraction</td></tr></tbody></table></section>
+      <section id="morning-user"><h2><code>morning-user</code></h2><p>Use the catalog and checkout request symptoms for Module 4 user-facing lessons.</p><table><thead><tr><th>Descriptor</th><th>Meaning</th></tr></thead><tbody><tr><td><code>user_req_rate</code></td><td>User request rate</td></tr><tr><td><code>user_5xx_ratio</code></td><td>User HTTP 5xx fraction</td></tr><tr><td><code>user_404_ratio</code></td><td>User HTTP 404 fraction</td></tr><tr><td><code>user_429_ratio</code></td><td>User HTTP 429 fraction</td></tr><tr><td><code>user_401_ratio</code></td><td>User HTTP 401 fraction</td></tr><tr><td><code>user_lat_p95</code></td><td>User latency p95</td></tr><tr><td><code>user_inflight</code></td><td>User in-flight requests</td></tr><tr><td><code>catalog_cpu</code></td><td>Catalog CPU</td></tr><tr><td><code>checkout_cpu</code></td><td>Checkout CPU</td></tr></tbody></table></section>
+      <section id="morning"><h2><code>morning</code></h2><p>Use the user series plus queue, worker, store, sync, and auth hop series for Module 4.</p><table><thead><tr><th>Descriptor</th><th>Meaning</th></tr></thead><tbody><tr><td><code>queue_depth</code></td><td>Queue depth</td></tr><tr><td><code>dlq_rate</code></td><td>Dead-letter rate</td></tr><tr><td><code>batch_cpu</code></td><td>Batch producer CPU</td></tr><tr><td><code>store_lock_wait</code></td><td>Store lock wait p95</td></tr><tr><td><code>store_pool_wait</code></td><td>Store pool wait p95</td></tr><tr><td><code>store_disk_used_frac</code></td><td>Simulated disk used fraction</td></tr><tr><td><code>sync_error_ratio</code></td><td>Sync upsert 5xx fraction</td></tr><tr><td><code>sync_lat_p95</code></td><td>Sync upsert latency p95</td></tr><tr><td><code>auth_refresh_failures</code></td><td>Auth refresh failure rate</td></tr></tbody></table></section>
+      <section><div class="pager"><a href="../index.html">Documentation root</a><a href="commands.html">Commands</a></div></section>
+    </main>
+  </div>
+</body>
+</html>

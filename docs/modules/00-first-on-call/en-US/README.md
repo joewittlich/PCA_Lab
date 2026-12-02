@@ -1,5 +1,9 @@
 # Review the first on-call exercise
 
+**Type:** Facilitator and review guide
+**Learner experience:** [First on-call handoff](index.html)
+**Evidence:** Recorded scores and summary
+
 Start with [Your first on-call handoff](index.html). Download and extract the files before opening the page in a browser. Allow about 15 minutes. A learner can work alone or with a partner. Give the learner time to record a first observation and a score row before offering help. Let them choose when to open the hint or facilitator guide.
 
 ## Follow the evidence
@@ -8,9 +12,9 @@ The exercise uses one recorded Prometheus run with simulated traffic. The [score
 
 For the second pass, return to the learner's selected UTC row and the original request-time estimates. The saved CSV supplies the score and fault label at that UTC time. The raw series needed to match the request-time estimates to an exact score row is unavailable. Ask what the learner can support with the available evidence, what the score adds, and who will check what remains uncertain. Seven flagged samples during the delay describe one event. Only two normal samples were held out. These counts leave the rate of unnecessary pages in ordinary operation uncertain.
 
-Use [PCA for a new SRE](../../modules/01-one-service/en-US/pca-method.md) if a learner asks why the model measures the combination of readings. Its two-feature example shows the calculation. Then try [same size change, different direction](direction.html) to practice choosing a follow-up when a score stays low.
+Use [PCA for a new SRE](../../01-one-service/en-US/pca-method.md) if a learner asks why the model measures the combination of readings. Its two-feature example shows the calculation. Then try [same size change, different direction](direction.html) to practice choosing a follow-up when a score stays low.
 
-Use the [math practice module](../../modules/01-one-service/en-US/pca-math.md) for a slower walk through the calculation. The [MLOps lesson map](../../modules/01-one-service/en-US/pca-mlops.md#connect-each-lesson-to-an-operational-task) shows which checks a team could automate before the handoff.
+Use the [math practice module](../../01-one-service/en-US/pca-math.md) for a slower walk through the calculation. The [MLOps lesson map](../../01-one-service/en-US/pca-mlops.md#connect-each-lesson-to-an-operational-task) shows which checks a team could automate before the handoff.
 
 ## Try a different run
 
@@ -18,6 +22,6 @@ Use the report reader in the lesson to select `scores.csv` or `summary.json` fro
 
 ## Review an edit or translation
 
-US English is the source for the lesson. Keep preferred terms in the [glossary](terminology.json) and keyed messages in the [message catalog](strings.json). The [translation guide](translation-guide.html) explains how to produce and check another language folder. After editing the English page and refreshing the catalog, run `python docs/first-on-call/localize.py --check` from the repository root.
+US English is the source for the lesson. Keep preferred terms in the [glossary](terminology.json) and keyed messages in the [message catalog](strings.json). The [translation guide](translation-guide.html) explains how to produce and check another language folder. After editing the English page and refreshing the catalog, run `python docs/modules/00-first-on-call/localize.py --check` from the repository root.
 
 Open the page offline. Use the keyboard to enter a response, reach the guide, and open the reveal. If a change affects a number in the case, compare the time, unit, and fault label with its source before asking a new responder to try it.

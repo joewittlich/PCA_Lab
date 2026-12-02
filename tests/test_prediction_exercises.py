@@ -29,7 +29,7 @@ def test_published_prediction_examples():
 
 
 def test_exercises_can_be_translated_independently(tmp_path):
-    source = Path(__file__).resolve().parents[1] / "docs" / "first-on-call"
+    source = Path(__file__).resolve().parents[1] / "docs" / "modules" / "00-first-on-call"
     shutil.copytree(source / "en-US", tmp_path / "en-US")
     shutil.copy2(source / "localize.py", tmp_path)
     target = tmp_path / "ar"

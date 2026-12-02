@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Report and run schema | PCA Lab</title>
+  <link rel="stylesheet" href="../modules/lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to report schema</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab</p><h1>Report and run schema</h1><p class="intro">Use the summary, score table, manifest, and plot filenames as a traceable report contract.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Schema navigation"><h2>Artifacts</h2><ul><li><a href="#summary">summary.json</a></li><li><a href="#scores">scores.csv</a></li><li><a href="#manifest">Run manifest</a></li><li><a href="#plots">Plots</a></li></ul></nav>
+    <main id="main" tabindex="-1">
+      <section id="summary"><h2><code>summary.json</code></h2><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>source</code></td><td>Prometheus or synthetic data used</td></tr><tr><td><code>run_id</code></td><td>UTC run identifier, or null for a lookback</td></tr><tr><td><code>query_start</code> / <code>query_end</code></td><td>Prometheus query window</td></tr><tr><td><code>data_start</code> / <code>data_end</code></td><td>First and last aligned data rows</td></tr><tr><td><code>baseline_start</code> / <code>baseline_end</code></td><td>Training interval</td></tr><tr><td><code>baseline_rule</code></td><td>How training rows were selected</td></tr><tr><td><code>k</code></td><td>Number of principal components kept</td></tr><tr><td><code>threshold</code></td><td>Baseline reconstruction-error threshold</td></tr><tr><td><code>features</code></td><td>Feature-set name</td></tr><tr><td><code>train_chapters</code></td><td>Named chapter training selection, if used</td></tr><tr><td><code>detection</code></td><td>Per-window samples and flagged fractions</td></tr><tr><td><code>chapters</code></td><td>Named chapter flags and contributors</td></tr><tr><td><code>fault_intervals</code></td><td>Contiguous injected-fault intervals</td></tr></tbody></table></section>
+      <section id="scores"><h2><code>scores.csv</code></h2><table><thead><tr><th>Column</th><th>Meaning</th></tr></thead><tbody><tr><td>UTC index</td><td>One row per aligned sample timestamp</td></tr><tr><td><code>recon_error</code></td><td>Squared standardized reconstruction residual</td></tr><tr><td><code>top_contributor</code></td><td>Descriptor with the largest squared residual</td></tr><tr><td><code>anomaly</code></td><td>True when reconstruction error exceeds the threshold</td></tr><tr><td><code>fault_*</code></td><td>Injected fault active gauges</td></tr></tbody></table></section>
+      <section id="manifest"><h2>Run manifest</h2><p>Location: <code>reports/runs/&lt;run_id&gt;.json</code>.</p><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>run_id</code></td><td>UTC identifier</td></tr><tr><td><code>load</code></td><td>Start, end, duration, actual end, and RPS</td></tr><tr><td><code>scenario</code></td><td>Start, end, baseline end, and status</td></tr><tr><td><code>events</code></td><td>Timestamped fault, regime, and completion events</td></tr><tr><td><code>chapters</code></td><td>Named scenario chapter intervals</td></tr></tbody></table></section>
+      <section id="plots"><h2>Plot files</h2><table><thead><tr><th>File</th><th>Use</th></tr></thead><tbody><tr><td><code>pca_scree_scatter.png</code></td><td>Variance and PC1/PC2 view</td></tr><tr><td><code>recon_error.png</code></td><td>Score timeline and threshold</td></tr><tr><td><code>raw_metrics.png</code></td><td>Descriptor timeline</td></tr></tbody></table></section>
+      <section><div class="pager"><a href="../index.html">Documentation root</a><a href="feature-sets.html">Feature sets</a></div></section>
+    </main>
+  </div>
+</body>
+</html>
