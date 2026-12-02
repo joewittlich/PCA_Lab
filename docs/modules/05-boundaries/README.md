@@ -32,6 +32,7 @@ An archetype boundary answers a different geometry question. It asks whether a r
 |---|---|---|
 | [Lesson 1: frozen versus refit](lesson-1-frozen-boundary.md) | Live or offline lesson | Compare a frozen PCA boundary with a bulk refit |
 | [Lesson 2: archetypes and diversity](lesson-2-archetypes-diversity.md) | Optional experimental lesson | Compare PartTI/archetype geometry and sidecar diversity |
+| [Module 5 explorer notebook](../../../notebooks/module5_explorer.ipynb) | Saved-report notebook | Visualize PCA, archetypes, raw evidence, status changes, and mechanism diversity together |
 | [PCA method guide](../01-one-service/en-US/pca-method.md) | Learner method guide | Revisit standardization and reconstruction error |
 | [Report anatomy](../../reports/report-anatomy.md) | Report guide | Locate model, score, and summary evidence |
 

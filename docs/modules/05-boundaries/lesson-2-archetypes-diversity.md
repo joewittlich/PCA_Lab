@@ -85,6 +85,7 @@ The status is derived from sidecar draws. It is independent of the PCA or archet
 - [Archetype boundary and new-data note](../../../jWitt_scribbles/note-archetype-boundary-and-new-data.md)
 - [Chaos judge](../../../src/sre_pca/chaos_judge.py)
 - [Diversity implementation](../../../src/sre_pca/diversity.py)
+- [Module 5 explorer notebook](../../../notebooks/module5_explorer.ipynb) for mixture weights, projected polytopes, residual timelines, and co-occurrence
 
 ## 3. Second pass: connect geometry to evidence
 
