@@ -39,6 +39,7 @@ Use [setup](../../start/live-prerequisites.md), [PCA method](../01-one-service/e
 
 - [PCA method guide](../01-one-service/en-US/pca-method.md) for reconstruction error.
 - [Report anatomy](../../reports/report-anatomy.md) for summary and CSV fields.
+- [Module 5 explorer notebook](../../../notebooks/module5_explorer.ipynb) for frozen/refit plots and the matching raw row.
 - [Run schema](../../reference/report-schema.html) for model and boundary fields.
 - [Troubleshooting](../../reference/troubleshooting.md) for replay or missing reports.
 

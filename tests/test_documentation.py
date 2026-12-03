@@ -600,6 +600,8 @@ def test_module5_boundary_lessons_and_report_contract_exist():
     module4 = (ROOT / "docs" / "modules" / "04-morning" / "index.html").read_text(encoding="utf-8")
     assert "05-boundaries/index.html" in root
     assert "../05-boundaries/index.html" in module4
+    assert "module5_explorer.ipynb" in (module_dir / "README.md").read_text(encoding="utf-8")
+    assert "module5_explorer.ipynb" in (module_dir / "index.html").read_text(encoding="utf-8")
 
     schema = (ROOT / "docs" / "reference" / "report-schema.html").read_text(encoding="utf-8")
     for text in (
