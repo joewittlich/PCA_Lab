@@ -66,7 +66,9 @@
           <dt>Browser only</dt><dd>Open Module 0. It uses saved evidence and needs no Docker.</dd>
           <dt>First live lesson</dt><dd>Start Module 1 after completing <a href="start/setup.html">setup</a>.</dd>
           <dt>Offline code check</dt><dd>Run <code>lab.sh synthetic</code> or <code>lab.ps1 synthetic</code>.</dd>
+          <dt>Build once, reuse</dt><dd>Generate saved lesson data with <code>sre-build-datasets --preset couple-hours</code>. Add <code>--isolated --parallel 2 --collector-mode remote-write</code> when the host can support parallel projects.</dd>
         </dl>
+        <p>Running once creates manifests and reports that later learners can reopen without repeating k6 scenarios. Parallel mode reduces wall-clock time but preserves the full duration inside every run.</p>
       </section>
       <section id="references">
         <h2>References</h2>

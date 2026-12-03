@@ -31,6 +31,7 @@ sre-chaos-judge = "sre_pca.chaos_judge:main"
 sre-pca-exporter = "sre_pca.exporter:main"
 sre-chaos-diversity = "sre_pca.diversity:main"
 sre-archetypes = "sre_pca.archetypes:main"
+sre-build-datasets = "sre_pca.dataset_builder:main"
 
 [build-system]
 requires = ["hatchling>=1.25"]

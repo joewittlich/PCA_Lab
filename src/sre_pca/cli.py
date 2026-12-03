@@ -82,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sre-pca", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--source", choices=["auto", "prometheus", "synthetic"], default="auto")
     p.add_argument("--prom-url", default=None, help="default: $PROM_URL or http://localhost:9090")
+    p.add_argument("--run-label", default=None, help="filter centrally collected metrics by external run_id label")
     p.add_argument("--minutes", type=float, default=60,
                    help="lookback from --end (default: now) when --run and --start are omitted")
     p.add_argument("--run", default=None, help="run manifest path, run id, or 'latest'")
@@ -121,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         a.source, a.minutes, a.step, a.prom_url,
         start=query_start.to_pydatetime(), end=query_end.to_pydatetime(),
         queries=prom.FEATURE_SETS[a.features],
+        run_label=a.run_label,
     )
     if manifest is not None and used != "prometheus":
         print("[sre_pca] --run selects a Prometheus window; this analysis used synthetic data, so the manifest baseline was not applied")

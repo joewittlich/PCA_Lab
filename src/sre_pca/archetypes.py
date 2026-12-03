@@ -256,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--source", choices=["auto", "prometheus", "synthetic"], default="auto")
     parser.add_argument("--prom-url", default=None)
+    parser.add_argument("--run-label", default=None)
     parser.add_argument("--run", default=None)
     parser.add_argument("--runs-dir", default=None)
     parser.add_argument("--start", default=None)
@@ -300,6 +301,7 @@ def main(argv: list[str] | None = None) -> int:
         start=query_start,
         end=query_end,
         queries=prom.FEATURE_SETS[args.features],
+        run_label=args.run_label,
     )
     if manifest is not None and used != "prometheus":
         print(
@@ -405,3 +407,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(summary, indent=2))
     print(f"Wrote {out / 'archetype_scores.csv'}, {out / 'summary.json'}, and archetype model JSON")
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

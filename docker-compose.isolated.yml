@@ -1,0 +1,10 @@
+services:
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus-isolated/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+      - --web.enable-admin-api
+    volumes:
+      - "${PARALLEL_CONFIG_DIR:-./config/prometheus}:/etc/prometheus-isolated:ro"

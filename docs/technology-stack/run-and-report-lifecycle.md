@@ -106,6 +106,36 @@ Use [Report anatomy](../reports/report-anatomy.md) for a file-by-file guide.
 
 The report directory is not the source of the data. It is a snapshot of the Prometheus query and analysis.
 
+## Parallel dataset collection
+
+The normal lab is one mutable stack at a time. That is correct for interactive lessons and for a
+facilitator reproducing one chapter. Do not run multiple scenarios against the same service
+instances: their fault state, queues, entropy sessions, and unlabeled Prometheus series would mix.
+
+`sre-build-datasets` supports a safe parallel option:
+
+- One isolated Docker Compose project per job
+- Unique host ports
+- Separate Prometheus storage and run directory
+- Separate k6 and service state
+- A `run_id` external label on every source series
+- Either remote-write to a central Prometheus or federation from the central collector
+
+```bash
+uv run sre-build-datasets --preset module-5 --isolated --parallel 2 \
+  --collector-mode remote-write
+```
+
+The central collector stores a larger dataset, but learners still select a run by its UTC run ID and
+`run_id` label. The isolated source Prometheus may be removed after the run; the central copy remains.
+
+Parallelism changes calendar time, not experiment duration. Two simultaneous one-hour scenarios
+finish in about one hour, but each still contains one hour of evidence. A batch of five one-hour
+profiles at `--parallel 2` needs roughly three waves plus build and analysis overhead.
+
+For repeat teaching, build once and reuse the saved UTC run IDs. Rerunning every lesson is unnecessary
+unless the scenario code, feature set, or evidence question changed.
+
 ## Trace a result
 
 Start with a local timestamp:

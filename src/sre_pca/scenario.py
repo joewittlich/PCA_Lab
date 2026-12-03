@@ -17,6 +17,11 @@ The scenario writes reports/runs/<run_id>.json. Analyze that window later with:
   uv run sre-scenario --profile morning-hops                       # module 4 lesson 2, 55 minutes
   uv run sre-scenario --profile morning-open                       # module 4 lesson 3, 70 minutes
   uv run sre-scenario --profile morning-chaos                      # module 4 bonus, 60 minutes
+  uv run sre-scenario --profile morning-tide                       # module 5 tide, 60 minutes
+  uv run sre-scenario --profile morning-spike                      # module 5 spike, 60 minutes
+  uv run sre-scenario --profile morning-mix-shift                 # module 5 routing mix, 60 minutes
+  uv run sre-scenario --profile morning-saturation                # module 5 capacity ramp, 60 minutes
+  uv run sre-scenario --profile morning-error-storm               # module 5 clustered errors, 60 minutes
 
 The long profile repeats the three single faults, then adds retries, a downstream timeout,
 and a memory leak that stays after the allocator stops. See docs/modules/01-one-service/lesson-2-combined.md.
@@ -36,7 +41,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -56,6 +61,7 @@ MORNING_LOAD = "70m"
 MORNING_HOPS_LOAD = "80m"
 MORNING_OPEN_LOAD = "100m"
 MORNING_CHAOS_LOAD = "90m"
+MORNING_VARIANT_LOAD = "90m"
 CHAOS_OWNERS: tuple[tuple[str, str, str], ...] = (
     ("batch", "BATCH_URL", "http://localhost:8022"),
     ("worker", "WORKER_URL", "http://localhost:8024"),
@@ -96,6 +102,15 @@ class Chapter:
     stop_leak: bool = False
     regime_hold: bool = False
     pulses: tuple[tuple[str, str, float, float], ...] = ()
+
+
+def _scaled_chapters(chapters: list[Chapter], scale: float) -> list[Chapter]:
+    """Scale named scenario chapter durations without changing chapter names or operations."""
+    if scale <= 0:
+        raise ValueError("duration_scale must be greater than 0")
+    if scale == 1:
+        return chapters
+    return [replace(chapter, minutes=chapter.minutes * scale) for chapter in chapters]
 
 
 def long_chapters() -> list[Chapter]:
@@ -220,6 +235,129 @@ def morning_chaos_chapters() -> list[Chapter]:
     ]
 
 
+def morning_tide_chapters() -> list[Chapter]:
+    """60 minutes: quiet morning tide, rising peak, falling peak, and recovery."""
+    return [
+        Chapter("baseline", 10, "baseline", regimes=PIPELINE, regime_hold=True),
+        Chapter("tide-rise", 12, "regime", regimes=PIPELINE, regime_hold=True),
+        Chapter("tide-peak", 14, "regime", regimes=PIPELINE, regime_hold=True),
+        Chapter("tide-fall", 12, "regime", regimes=PIPELINE, regime_hold=True),
+        Chapter("tide-recovery", 12, "recovery", regimes=PIPELINE, regime_hold=True),
+    ]
+
+
+def morning_spike_chapters() -> list[Chapter]:
+    """60 minutes: warmup, launch spike, herd decay, and retries."""
+    return [
+        Chapter("baseline", 10, "baseline", regimes=PIPELINE, regime_hold=True),
+        Chapter("warmup", 10, "regime", regimes=PIPELINE, regime_hold=True),
+        Chapter(
+            "launch-spike",
+            10,
+            "fault",
+            regimes=PIPELINE,
+            regime_hold=True,
+            faults=(("client_retries", "2"), ("queue_throttle", "0.12")),
+            pulses=(("poison", "0.03", 2.0, 8.0),),
+        ),
+        Chapter(
+            "herd",
+            10,
+            "fault",
+            regimes=PIPELINE,
+            regime_hold=True,
+            faults=(("deadlock", "0.12"), ("queue_throttle", "0.08")),
+        ),
+        Chapter("decay", 10, "recovery", regimes=PIPELINE, regime_hold=True),
+        Chapter("recovery", 10, "recovery", regimes=PIPELINE, regime_hold=True),
+    ]
+
+
+def morning_mix_shift_chapters() -> list[Chapter]:
+    """60 minutes: three routing/request-mix stages with a constant arrival level."""
+    return [
+        Chapter("baseline", 10, "baseline", regimes=PIPELINE, regime_hold=True),
+        Chapter("route-catalog", 12, "regime", regimes=PIPELINE, regime_hold=True),
+        Chapter("route-latest", 12, "regime", regimes=PIPELINE, regime_hold=True),
+        Chapter("route-checkout", 12, "regime", regimes=PIPELINE, regime_hold=True),
+        Chapter("mix-recovery", 14, "recovery", regimes=PIPELINE, regime_hold=True),
+    ]
+
+
+def morning_saturation_chapters() -> list[Chapter]:
+    """60 minutes: slow growth, saturation, partial recovery, and tail drainage."""
+    return [
+        Chapter("baseline", 10, "baseline", regimes=PIPELINE, regime_hold=True),
+        Chapter(
+            "capacity-growth",
+            12,
+            "fault",
+            regimes=PIPELINE,
+            regime_hold=True,
+            faults=(("deadlock", "0.08"),),
+            ramp=("disk", "0.05", "0.25"),
+        ),
+        Chapter(
+            "capacity-plateau",
+            12,
+            "fault",
+            regimes=PIPELINE,
+            regime_hold=True,
+            faults=(("deadlock", "0.18"), ("disk", "0.25"), ("queue_throttle", "0.10")),
+        ),
+        Chapter(
+            "partial-recovery",
+            12,
+            "recovery",
+            regimes=PIPELINE,
+            regime_hold=True,
+            faults=(("deadlock", "0.06"), ("disk", "0.12"), ("queue_throttle", "0.04")),
+        ),
+        Chapter("drain-tail", 14, "recovery", regimes=PIPELINE, regime_hold=True),
+    ]
+
+
+def morning_error_storm_chapters() -> list[Chapter]:
+    """60 minutes: auth, files, store, and retry storms with a recovery tail."""
+    return [
+        Chapter("baseline", 10, "baseline", regimes=PIPELINE, regime_hold=True),
+        Chapter(
+            "auth-storm",
+            8,
+            "fault",
+            regimes=PIPELINE,
+            regime_hold=True,
+            faults=(("auth_refresh", "on"),),
+            pulses=(("files_throttle", "0.15", 3.0, 7.0),),
+        ),
+        Chapter(
+            "files-storm",
+            8,
+            "fault",
+            regimes=PIPELINE,
+            regime_hold=True,
+            faults=(("files_errors", "1"), ("files_throttle", "0.20")),
+        ),
+        Chapter(
+            "store-storm",
+            8,
+            "fault",
+            regimes=PIPELINE,
+            regime_hold=True,
+            faults=(("deadlock", "0.25"), ("disk", "0.20")),
+        ),
+        Chapter(
+            "retry-tail",
+            10,
+            "fault",
+            regimes=PIPELINE,
+            regime_hold=True,
+            faults=(("queue_throttle", "0.12"), ("poison", "0.03"), ("client_retries", "2")),
+        ),
+        Chapter("storm-recovery", 16, "recovery", regimes=PIPELINE, regime_hold=True),
+    ]
+
+
 def morning_open_chapters() -> list[Chapter]:
     """70 minutes: one labeled window with several low-rate mechanisms at once."""
     return [
@@ -327,6 +465,7 @@ def run_scenario(
     entropy_seed: int | None = None,
     arm_entropy: Callable[[int], None] | None = None,
     collect: Callable[..., object] | None = None,
+    duration_scale: float = 1.0,
 ) -> dict:
     """Drive the fault timeline and record it on a run manifest. ``sleep`` receives minutes."""
     if profile == "long":
@@ -337,7 +476,7 @@ def run_scenario(
         return _run_dependencies_long(runs_dir=runs_dir, sleep=sleep, now=now, set_fault=set_fault)
     if profile == "day":
         return _run_named(
-            chapters=day_chapters(),
+            chapters=_scaled_chapters(day_chapters(), duration_scale),
             runs_dir=runs_dir,
             sleep=sleep,
             now=now,
@@ -350,7 +489,7 @@ def run_scenario(
         )
     if profile == "day-batch":
         return _run_named(
-            chapters=day_batch_chapters(),
+            chapters=_scaled_chapters(day_batch_chapters(), duration_scale),
             runs_dir=runs_dir,
             sleep=sleep,
             now=now,
@@ -363,7 +502,7 @@ def run_scenario(
         )
     if profile == "morning":
         return _run_named(
-            chapters=morning_chapters(),
+            chapters=_scaled_chapters(morning_chapters(), duration_scale),
             runs_dir=runs_dir,
             sleep=sleep,
             now=now,
@@ -376,7 +515,7 @@ def run_scenario(
         )
     if profile == "morning-hops":
         return _run_named(
-            chapters=morning_hops_chapters(),
+            chapters=_scaled_chapters(morning_hops_chapters(), duration_scale),
             runs_dir=runs_dir,
             sleep=sleep,
             now=now,
@@ -396,10 +535,81 @@ def run_scenario(
             entropy_seed=entropy_seed,
             arm_entropy=arm_entropy,
             collect=collect,
+            duration_scale=duration_scale,
+        )
+    if profile == "morning-tide":
+        return _run_chaos_variant(
+            profile="morning-tide",
+            chapters=_scaled_chapters(morning_tide_chapters(), duration_scale),
+            load_script="load-morning-tide.js",
+            load_duration=MORNING_VARIANT_LOAD,
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            entropy_seed=entropy_seed,
+            arm_entropy=arm_entropy,
+            collect=collect,
+        )
+    if profile == "morning-spike":
+        return _run_chaos_variant(
+            profile="morning-spike",
+            chapters=_scaled_chapters(morning_spike_chapters(), duration_scale),
+            load_script="load-morning-spike.js",
+            load_duration=MORNING_VARIANT_LOAD,
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            entropy_seed=entropy_seed,
+            arm_entropy=arm_entropy,
+            collect=collect,
+        )
+    if profile == "morning-mix-shift":
+        return _run_chaos_variant(
+            profile="morning-mix-shift",
+            chapters=_scaled_chapters(morning_mix_shift_chapters(), duration_scale),
+            load_script="load-morning-mix-shift.js",
+            load_duration=MORNING_VARIANT_LOAD,
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            entropy_seed=entropy_seed,
+            arm_entropy=arm_entropy,
+            collect=collect,
+        )
+    if profile == "morning-saturation":
+        return _run_chaos_variant(
+            profile="morning-saturation",
+            chapters=_scaled_chapters(morning_saturation_chapters(), duration_scale),
+            load_script="load-morning-saturation.js",
+            load_duration=MORNING_VARIANT_LOAD,
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            entropy_seed=entropy_seed,
+            arm_entropy=arm_entropy,
+            collect=collect,
+        )
+    if profile == "morning-error-storm":
+        return _run_chaos_variant(
+            profile="morning-error-storm",
+            chapters=_scaled_chapters(morning_error_storm_chapters(), duration_scale),
+            load_script="load-morning-error-storm.js",
+            load_duration=MORNING_VARIANT_LOAD,
+            runs_dir=runs_dir,
+            sleep=sleep,
+            now=now,
+            set_fault=set_fault,
+            entropy_seed=entropy_seed,
+            arm_entropy=arm_entropy,
+            collect=collect,
         )
     if profile == "morning-open":
         return _run_named(
-            chapters=morning_open_chapters(),
+            chapters=_scaled_chapters(morning_open_chapters(), duration_scale),
             runs_dir=runs_dir,
             sleep=sleep,
             now=now,
@@ -680,9 +890,10 @@ def _run_chaos(
     entropy_seed: int | None,
     arm_entropy: Callable[[int], None] | None,
     collect: Callable[..., object] | None,
+    duration_scale: float = 1.0,
 ) -> dict:
     """One held pipeline. Draws start with the arm, not with a fault rectangle."""
-    chapters = morning_chaos_chapters()
+    chapters = _scaled_chapters(morning_chaos_chapters(), duration_scale)
     manifest = runs.begin_scenario(runs_dir, now())
     seed = new_seed() if entropy_seed is None else int(entropy_seed)
     seed_hex = f"{seed:016x}"
@@ -698,7 +909,7 @@ def _run_chaos(
         gap = now() - runs.parse_time(load["start"])
         if gap.total_seconds() > 120:
             print("[sre-scenario] load started more than 2 minutes before the scenario. The training window includes that quiet prefix.")
-    print("Module 4 bonus will take ~60 min. ")
+    print(f"Module 4 bonus will take ~{chapters[0].minutes:.0f} min.")
     print(
         f"Start it with load already running, for example load-bg {MORNING_CHAOS_LOAD} 20 "
         "with LOAD_SCRIPT=/scripts/load-morning.js, after up-morning."
@@ -753,6 +964,212 @@ def _run_chaos(
         _end_chapter(manifest, runs_dir, now())
         set_fault("reset")
         log("interrupted - faults reset")
+        raise
+    return manifest
+
+
+def _clear_variant_fault(kind: str, set_fault: Callable[..., dict]) -> None:
+    """Return an explicit morning fault to its off state without calling reset."""
+    values = {
+        "worker_ack": "on",
+        "auth_refresh": "off",
+        "client_retries": "0",
+        "retries": "0",
+        "poison": "0",
+        "queue_throttle": "0",
+        "deadlock": "0",
+        "disk": "0",
+        "files_errors": "0",
+        "files_throttle": "0",
+        "latency": "0",
+        "cpu": "off",
+        "errors": "0",
+    }
+    set_fault(kind, values.get(kind, "0"))
+
+
+def _reset_variant_faults(set_fault: Callable[..., dict]) -> None:
+    """Clear explicit variant faults without calling reset and disarming entropy."""
+    for kind in (
+        "worker_ack",
+        "client_retries",
+        "retries",
+        "poison",
+        "queue_throttle",
+        "deadlock",
+        "disk",
+        "files_errors",
+        "files_throttle",
+        "auth_refresh",
+        "latency",
+        "cpu",
+        "errors",
+    ):
+        _clear_variant_fault(kind, set_fault)
+
+
+def _play_variant_chapter(
+    chapter: Chapter,
+    manifest: dict,
+    runs_dir: Path,
+    sleep: Callable[[float, str], None],
+    now: Callable[[], datetime],
+    set_fault: Callable[..., dict],
+    log: Callable[[str], None],
+    profile: str,
+    first_experimental_chapter: bool,
+) -> None:
+    """Play a traffic/fault chapter while leaving the entropy sidecars armed."""
+    _start_chapter(manifest, chapter, runs_dir, now())
+    log(f"chapter {chapter.name} start")
+    if chapter.role == "baseline":
+        log("baseline start")
+    else:
+        log(f"regime traffic-profile={profile} ON")
+
+    active: list[str] = []
+    for kind, value in chapter.faults:
+        set_fault(kind, value)
+        log(f"fault {kind}={value} ON")
+        if kind not in active:
+            active.append(kind)
+    steps: list[tuple[float, float]] | None = None
+    stepped: str | None = None
+    if chapter.ramp:
+        kind, raw_start, raw_end = chapter.ramp
+        steps = _ramp_steps(float(raw_start), float(raw_end), chapter.minutes)
+        stepped = kind
+    elif chapter.wave:
+        kind, raw_start, raw_peak = chapter.wave
+        steps = _wave_steps(float(raw_start), float(raw_peak), chapter.minutes)
+        stepped = kind
+    if steps is not None and stepped is not None:
+        first = True
+        for value, pause in steps:
+            rendered = f"{value:.3f}"
+            set_fault(stepped, rendered)
+            log(f"fault {stepped}={rendered} ON" if first else f"fault {stepped}={rendered}")
+            first = False
+            sleep(pause, f"{chapter.name} {stepped}")
+        if stepped not in active:
+            active.append(stepped)
+    elif chapter.pulses:
+        _play_pulses(chapter, sleep, set_fault, log, active)
+    else:
+        sleep(chapter.minutes, chapter.name)
+
+    for kind in active:
+        _clear_variant_fault(kind, set_fault)
+        log(f"fault {kind} OFF")
+    _end_chapter(manifest, runs_dir, now())
+    log(f"chapter {chapter.name} end")
+
+
+def _run_chaos_variant(
+    *,
+    profile: str,
+    chapters: list[Chapter],
+    load_script: str,
+    load_duration: str,
+    runs_dir: Path,
+    sleep: Callable[[float, str], None],
+    now: Callable[[], datetime],
+    set_fault: Callable[..., dict],
+    entropy_seed: int | None,
+    arm_entropy: Callable[[int], None] | None,
+    collect: Callable[..., object] | None,
+) -> dict:
+    """Run a named chaos variant with a quiet baseline and persistent entropy sidecars."""
+    manifest = runs.begin_scenario(runs_dir, now())
+    seed = new_seed() if entropy_seed is None else int(entropy_seed)
+    seed_hex = f"{seed:016x}"
+
+    def log(event: str) -> None:
+        stamp = now()
+        print(f"[{runs.local_iso(stamp)}] {event}")
+        runs.record_event(manifest, event, runs_dir, now=stamp)
+
+    _remember_plan(manifest, chapters, runs_dir)
+    manifest["profile"] = profile
+    total = sum(chapter.minutes for chapter in chapters)
+    print(f"Module 5 {profile} will take ~{total:.0f} min.")
+    print(
+        f"Start it with load already running, for example load-bg {load_duration} 20 "
+        f"with LOAD_SCRIPT=/scripts/{load_script}, after up-morning."
+    )
+    print("Ctrl+C resets explicit faults and disarms the entropy sidecars.")
+    print(f"Recording {runs_dir / (manifest['run_id'] + '.json')}")
+
+    bins_path = Path(runs_dir) / f"{manifest['run_id']}.entropy.jsonl"
+    manifest["entropy"] = {
+        "engine": "splitmix64-v1",
+        "profile": profile,
+        "load_script": load_script,
+        "seed": seed_hex,
+        "bins": str(bins_path).replace("\\", "/"),
+        "armed_at": None,
+        "disarmed_at": None,
+    }
+    runs.write_manifest(manifest, runs_dir, make_latest=False)
+
+    arm = arm_entropy if arm_entropy is not None else fault.arm_entropy
+    finisher = None
+    baseline = chapters[0]
+    try:
+        _start_chapter(manifest, baseline, runs_dir, now())
+        log("chapter baseline start")
+        log("baseline start")
+        sleep(baseline.minutes, baseline.name)
+        _end_chapter(manifest, runs_dir, now())
+        log("chapter baseline end")
+
+        try:
+            arm(seed)
+        except Exception:
+            set_fault("reset")
+            raise
+        manifest["entropy"]["armed_at"] = runs.iso(now())
+        runs.write_manifest(manifest, runs_dir, make_latest=False)
+        log(f"entropy seed={seed_hex} armed")
+        set_fault("pipeline", "on")
+        log("regime pipeline=on hold")
+
+        if collect is None:
+            finisher = _start_chaos_collector(bins_path)
+        else:
+            returned = collect(manifest, runs_dir)
+            finisher = returned if callable(returned) else None
+
+        for chapter_index, chapter in enumerate(chapters[1:], start=1):
+            _play_variant_chapter(
+                chapter,
+                manifest,
+                runs_dir,
+                sleep,
+                now,
+                set_fault,
+                log,
+                profile,
+                first_experimental_chapter=chapter_index == 1,
+            )
+
+        if finisher is not None:
+            finisher()
+        fault.disarm_entropy()
+        _reset_variant_faults(set_fault)
+        manifest["entropy"]["disarmed_at"] = runs.iso(now())
+        runs.write_manifest(manifest, runs_dir, make_latest=False)
+        set_fault("pipeline", "off")
+        log("regime pipeline=off")
+        log("scenario done")
+    except KeyboardInterrupt:
+        if finisher is not None:
+            finisher()
+        fault.disarm_entropy()
+        _reset_variant_faults(set_fault)
+        set_fault("pipeline", "off")
+        _end_chapter(manifest, runs_dir, now())
+        log("interrupted - entropy and pipeline reset")
         raise
     return manifest
 
@@ -906,6 +1323,8 @@ def main(argv: list[str] | None = None) -> int:
         choices=[
             "default", "long", "dependencies", "dependencies-long", "day", "day-batch",
             "morning", "morning-hops", "morning-open", "morning-chaos",
+            "morning-tide", "morning-spike", "morning-mix-shift",
+            "morning-saturation", "morning-error-storm",
         ],
         default="default",
     )
@@ -913,6 +1332,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--baseline-min", type=float, default=10)
     p.add_argument("--fault-min", type=float, default=3)
     p.add_argument("--gap-min", type=float, default=3)
+    p.add_argument(
+        "--duration-scale",
+        type=float,
+        default=1.0,
+        help="scale named chapter durations for batch or accelerated runs",
+    )
     p.add_argument("--runs-dir", default=str(runs.RUNS_DIR))
     a = p.parse_args(argv)
     if a.profile != "default" and (a.baseline_min != 10 or a.fault_min != 3 or a.gap_min != 3):
@@ -932,6 +1357,7 @@ def main(argv: list[str] | None = None) -> int:
             set_fault=set_fault,
             profile=a.profile,
             entropy_seed=None if a.seed is None else _parse_seed(a.seed),
+            duration_scale=a.duration_scale,
         )
     except KeyboardInterrupt:
         return 0
@@ -1007,6 +1433,33 @@ def main(argv: list[str] | None = None) -> int:
             "  uv run sre-chaos-judge --run "
             f"{run_id} --user-dir reports/module4-chaos-user "
             "--morning-dir reports/module4-chaos --reports-dir reports/module4-chaos-judge"
+        )
+    elif a.profile in {
+        "morning-tide",
+        "morning-spike",
+        "morning-mix-shift",
+        "morning-saturation",
+        "morning-error-storm",
+    }:
+        run_id = manifest["run_id"]
+        print(f"Seed {manifest.get('entropy', {}).get('seed')}")
+        print(
+            f"Now analyze it:  uv run sre-pca --run {run_id} --features morning-user "
+            f"--compare-refit --reports-dir reports/module5-{a.profile}-user"
+        )
+        print(
+            f"  uv run sre-pca --run {run_id} --features morning "
+            f"--compare-refit --train-chapters baseline "
+            f"--reports-dir reports/module5-{a.profile}-morning"
+        )
+        print(
+            f"  uv run sre-archetypes --run {run_id} --features morning "
+            "--train-chapters baseline --compare-refit --n-archetypes 3 "
+            f"--reports-dir reports/module5-{a.profile}-archetypes"
+        )
+        print(
+            f"  uv run sre-chaos-diversity --run {run_id} "
+            f"--reports-dir reports/module5-{a.profile}-diversity"
         )
     else:
         print(f"Now analyze it:  uv run sre-pca --run {manifest['run_id']}")

@@ -8,7 +8,7 @@ services:
       context: .
       dockerfile: services/auth/Dockerfile
     image: sre-pca-lab/auth:local
-    container_name: auth
+    container_name: "${CONTAINER_PREFIX:-}auth"
     ports:
       - "${AUTH_PORT:-8020}:8000"
     restart: unless-stopped
@@ -18,7 +18,7 @@ services:
       context: .
       dockerfile: services/queue/Dockerfile
     image: sre-pca-lab/queue:local
-    container_name: queue
+    container_name: "${CONTAINER_PREFIX:-}queue"
     ports:
       - "${QUEUE_PORT:-8021}:8000"
     restart: unless-stopped
@@ -28,7 +28,7 @@ services:
       context: .
       dockerfile: services/batch/Dockerfile
     image: sre-pca-lab/batch:local
-    container_name: batch
+    container_name: "${CONTAINER_PREFIX:-}batch"
     environment:
       QUEUE_URL: http://queue:8000
       BATCH_INTERVAL_S: "${BATCH_INTERVAL_S:-0.05}"
@@ -45,7 +45,7 @@ services:
       context: .
       dockerfile: services/store/Dockerfile
     image: sre-pca-lab/store:local
-    container_name: store
+    container_name: "${CONTAINER_PREFIX:-}store"
     ports:
       - "${STORE_PORT:-8023}:8000"
     restart: unless-stopped
@@ -55,7 +55,7 @@ services:
       context: .
       dockerfile: services/worker/Dockerfile
     image: sre-pca-lab/worker:local
-    container_name: worker
+    container_name: "${CONTAINER_PREFIX:-}worker"
     environment:
       QUEUE_URL: http://queue:8000
       STORE_URL: http://store:8000
@@ -73,7 +73,7 @@ services:
       context: .
       dockerfile: services/files/Dockerfile
     image: sre-pca-lab/files:local
-    container_name: files
+    container_name: "${CONTAINER_PREFIX:-}files"
     ports:
       - "${FILES_PORT:-8025}:8000"
     restart: unless-stopped
@@ -83,7 +83,7 @@ services:
       context: .
       dockerfile: services/sync/Dockerfile
     image: sre-pca-lab/sync:local
-    container_name: sync
+    container_name: "${CONTAINER_PREFIX:-}sync"
     environment:
       STORE_URL: http://store:8000
       FILES_URL: http://files:8000
@@ -104,7 +104,7 @@ services:
       context: .
       dockerfile: services/catalog/Dockerfile
     image: sre-pca-lab/catalog:local
-    container_name: catalog
+    container_name: "${CONTAINER_PREFIX:-}catalog"
     environment:
       STORE_URL: http://store:8000
       BATCH_URL: http://batch:8000
@@ -125,7 +125,7 @@ services:
       context: .
       dockerfile: services/checkout/Dockerfile
     image: sre-pca-lab/checkout:local
-    container_name: checkout
+    container_name: "${CONTAINER_PREFIX:-}checkout"
     environment:
       STORE_URL: http://store:8000
       FILES_URL: http://files:8000

@@ -14,6 +14,7 @@ The [live prerequisites](../start/live-prerequisites.md) already provide an adeq
 | How do metrics and traces reach Prometheus and Grafana? | [Telemetry and observability](telemetry-and-observability.md) |
 | How does Python pull data and calculate PCA? | [Python and analysis](python-and-analysis.md) |
 | How does one run remain traceable? | [Run and report lifecycle](run-and-report-lifecycle.md) |
+| How can many runs be collected without repeated setup? | [Run and report lifecycle: parallel datasets](run-and-report-lifecycle.md#parallel-dataset-collection) |
 
 ## Start with the shortest picture
 
@@ -72,5 +73,6 @@ It does not include:
 - A production Kubernetes cluster
 - A central log or trace warehouse
 - A production model registry
+- Multiple scenarios sharing one mutable service stack
 - An automated paging decision
 - Automatic replacement of SRE judgment

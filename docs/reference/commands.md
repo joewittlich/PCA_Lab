@@ -196,3 +196,25 @@ uv run sre-scenario --profile dependencies
 uv run sre-fault status
 uv run pytest -q
 ```
+
+## Dataset batch builder
+
+Build each scenario once, keep its manifest and Prometheus data, and reuse the run ID in later
+lessons. `--parallel` reduces total wall-clock time only; it does not shorten an individual run.
+
+| Goal | Example |
+|---|---|
+| Low-resource shared workshop set | `--preset couple-hours` |
+| Full module data | `--preset module-5` |
+| Faster capture across jobs | `--preset module-5 --isolated --parallel 2 --collector-mode remote-write` |
+| Preserve independent sources and aggregate centrally | `--collector-mode federation` |
+
+```bash
+uv run sre-build-datasets --preset couple-hours --dry-run
+uv run sre-build-datasets --preset couple-hours
+uv run sre-build-datasets --preset module-5 --dry-run
+uv run sre-build-datasets --profile module1-smoke,module2-short
+uv run sre-build-datasets --resume latest
+uv run sre-build-datasets --preset module-5 --isolated --parallel 2 --collector-mode remote-write
+uv run sre-build-datasets --preset module-5 --isolated --parallel 2 --collector-mode federation
+```

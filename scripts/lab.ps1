@@ -86,10 +86,12 @@ Faults:   fault latency <ms> | fault cpu on|off | fault errors <rate> | fault re
           fault db_scan <rows> | fault db_lock on|off | fault db_errors <rate> | fault external_latency <ms> | fault external_errors <rate> | fault breaker on|off
           fault pipeline on|off | fault worker_ack on|off | fault poison <rate> | fault queue_throttle <rate> | fault deadlock <rate> | fault disk <fraction> | fault files_errors <rate> | fault files_throttle <rate> | fault auth_refresh on|off
           scenario [--baseline-min 5 --fault-min 2 --gap-min 2 | --profile long | --profile dependencies | --profile dependencies-long | --profile day | --profile day-batch | --profile morning | --profile morning-hops | --profile morning-open | --profile morning-chaos]
+          | --profile morning-tide | --profile morning-spike | --profile morning-mix-shift | --profile morning-saturation | --profile morning-error-storm
           --profile long is module 1 lesson 2 (docs/modules/01-one-service/)
           --profile dependencies is module 2 lesson 1. --profile dependencies-long is module 2 lesson 2 (docs/modules/02-dependencies/)
           --profile day is module 3 lesson 1. --profile day-batch is module 3 lesson 2 (docs/modules/03-regimes/). Set LOAD_SCRIPT=/scripts/load-day.js for those two loads.
-          --profile morning, morning-hops, morning-open, and morning-chaos are module 4 (docs/modules/04-morning/). Set LOAD_SCRIPT=/scripts/load-morning.js. The default feature set is the wrong one for these runs.
+          --profile morning, morning-hops, morning-open, and morning-chaos are module 4 (docs/modules/04-morning/). Set LOAD_SCRIPT=/scripts/load-morning.js.
+          --profile morning-tide, morning-spike, morning-mix-shift, morning-saturation, and morning-error-storm are Module 5 traffic experiments. Set the matching load-morning-*.js script. The default feature set is the wrong one for these runs.
 Analysis: analyze [--run latest | --minutes 40 ...] | synthetic | notebook | exporter | test | test-short | test-dependencies
           test-dependencies checks lesson 1 wiring and the lesson 2 breaker. The stack must be up, and a lesson must not be running.
 "@
