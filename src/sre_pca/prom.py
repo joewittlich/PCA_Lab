@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -120,6 +121,37 @@ FEATURE_SETS: dict[str, dict[str, str]] = {
     "morning": {**MORNING_USER_QUERIES, **MORNING_HOP_QUERIES},
 }
 
+
+def with_run_label(expr: str, run_id: str | None) -> str:
+    """Add a PCA Lab run label to every Prometheus vector selector in an expression."""
+    if not run_id:
+        return expr
+    escaped = re.sub(r"([\"\\\\])", r"\\\1", run_id)
+    matcher = f'run_id="{escaped}"'
+
+    def add_braced(match: re.Match[str]) -> str:
+        metric, body = match.group(1), match.group(2)
+        return f"{metric}{{{matcher},{body}}}" if body.strip() else f"{metric}{{{matcher}}}"
+
+    result = re.sub(r"\b([A-Za-z_:][A-Za-z0-9_:]*)\{([^}]*)\}", add_braced, expr)
+    for metric in (
+        "node_load1",
+        "node_memory_MemAvailable_bytes",
+        "node_memory_MemTotal_bytes",
+    ):
+        result = re.sub(
+            rf"\b({metric})\b(?!\s*\{{)",
+            rf"\1{{{matcher}}}",
+            result,
+        )
+    return result
+
+
+def queries_for(features: str, run_id: str | None = None) -> dict[str, str]:
+    if features not in FEATURE_SETS:
+        raise ValueError(f"unknown feature set {features!r}")
+    return {name: with_run_label(expr, run_id) for name, expr in FEATURE_SETS[features].items()}
+
 FAULT_QUERY = f"max by (type) (demo_fault_active{{{_APP}}})"
 
 
@@ -162,12 +194,14 @@ def fetch_metrics(
     queries: dict[str, str] | None = None,
     url: str = PROM_URL,
     start: datetime | None = None,
+    run_label: str | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return (metrics, faults): two DataFrames on the same UTC time index.
 
     faults has one 0/1 column per injected fault type (fault_latency, fault_cpu, fault_errors).
     With ``start`` omitted, the range is the ``minutes`` before ``end`` (default: now)."""
     queries = queries or DEFAULT_QUERIES
+    queries = {name: with_run_label(expr, run_label) for name, expr in queries.items()}
     end = end or datetime.now(timezone.utc)
     if end.tzinfo is None:
         end = end.replace(tzinfo=timezone.utc)
@@ -179,7 +213,7 @@ def fetch_metrics(
     df = pd.DataFrame(cols).sort_index()
 
     fault_cols = {}
-    for series in query_range(FAULT_QUERY, start, end, step, url):
+    for series in query_range(with_run_label(FAULT_QUERY, run_label), start, end, step, url):
         ftype = series["metric"].get("type", "unknown")
         fault_cols[f"fault_{ftype}"] = _to_series([series], f"fault_{ftype}")
     faults = pd.DataFrame(fault_cols).reindex(df.index).fillna(0).astype(int)

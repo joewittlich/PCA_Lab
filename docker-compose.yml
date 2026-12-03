@@ -2,13 +2,11 @@
 #   docker compose up -d --build              # core stack
 #   docker compose --profile load run --rm k6 # generate load (see README)
 # Host ports can be overridden in .env (copy .env.example).
-name: sre-pca-lab
-
 services:
   demo-app:
     build: ./app
     image: sre-pca-lab/demo-app:local
-    container_name: demo-app
+    container_name: "${CONTAINER_PREFIX:-}demo-app"
     environment:
       OTEL_ENABLED: "${OTEL_ENABLED:-true}"
       OTEL_SERVICE_NAME: demo-app
@@ -27,7 +25,7 @@ services:
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.114.0
-    container_name: otel-collector
+    container_name: "${CONTAINER_PREFIX:-}otel-collector"
     command: ["--config=/etc/otelcol/collector.yaml"]
     volumes:
       - ./config/otel:/etc/otelcol:ro
@@ -39,7 +37,7 @@ services:
 
   prometheus:
     image: prom/prometheus:v2.55.1
-    container_name: prometheus
+    container_name: "${CONTAINER_PREFIX:-}prometheus"
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -60,7 +58,7 @@ services:
   # perfectly good "host" signal for experiments, just know what it is.
   node-exporter:
     image: prom/node-exporter:v1.8.2
-    container_name: node-exporter
+    container_name: "${CONTAINER_PREFIX:-}node-exporter"
     command:
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
@@ -74,7 +72,7 @@ services:
 
   grafana:
     image: grafana/grafana:11.3.1
-    container_name: grafana
+    container_name: "${CONTAINER_PREFIX:-}grafana"
     environment:
       GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-admin}"
@@ -96,7 +94,7 @@ services:
   #   LOAD_DURATION=30m LOAD_RPS=40 docker compose --profile load run --rm k6
   k6:
     image: grafana/k6:0.55.0
-    container_name: k6
+    container_name: "${CONTAINER_PREFIX:-}k6"
     profiles: ["load"]
     command: ["run", "${LOAD_SCRIPT:-/scripts/load.js}"]
     environment:

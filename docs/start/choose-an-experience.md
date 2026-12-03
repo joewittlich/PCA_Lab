@@ -13,6 +13,12 @@ The learner completion rule is the same throughout the lab: support an explanati
 | [Module 2](../modules/02-dependencies/README.md) | 36–95 minutes per lesson | Yes | Which dependency or client view best explains a failure? | Dependency analysis |
 | [Module 3](../modules/03-regimes/README.md) | 70–100 minutes per lesson | Yes | Is busyness normal for this traffic, repeated job, or operating level? | Healthy regimes and seasonality |
 | [Module 4](../modules/04-morning/README.md) | 45–100 minutes per lesson | Yes | Which pipeline hop explains a user-facing symptom? | Multi-service investigations |
+| [Build reusable lesson datasets](quickstart.md#build-a-saved-dataset-batch) | About 100 minutes for the compressed preset | Yes | Which scenarios should a facilitator capture once for later learners? | Repeat workshops or multiple learners |
+
+Learners do not need to generate a new run for every live lesson. A facilitator can run
+`sre-build-datasets` once, retain the Prometheus volume and manifests, and distribute the saved run
+IDs. Use sequential mode on a normal laptop, or isolated parallel mode when the host has enough
+CPU, RAM, and available ports.
 
 ## Recommended path
 

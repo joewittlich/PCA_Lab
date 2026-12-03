@@ -12,7 +12,7 @@
   <div class="layout wrap">
     <nav aria-label="Module navigation">
       <h2>In this module</h2>
-      <ul><li><a href="index.html" aria-current="page">Overview</a></li><li><a href="lesson-1-frozen-boundary.html">Lesson 1: Frozen versus refit</a></li><li><a href="lesson-2-archetypes-diversity.html">Lesson 2: Archetypes and diversity</a></li></ul>
+      <ul><li><a href="index.html" aria-current="page">Overview</a></li><li><a href="lesson-1-frozen-boundary.html">Lesson 1: Frozen versus refit</a></li><li><a href="lesson-2-archetypes-diversity.html">Lesson 2: Archetypes and diversity</a></li><li><a href="lesson-3-traffic-profiles.html">Lesson 3: Five traffic profiles</a></li></ul>
       <h2>Related</h2>
       <ul><li><a href="../04-morning/index.html">Module 4</a></li><li><a href="../../../notebooks/module5_explorer.ipynb">Module 5 explorer notebook</a></li><li><a href="../../reports/report-anatomy.html">Report anatomy</a></li><li><a href="../../reference/report-schema.html">Report schema</a></li></ul>
     </nav>
@@ -20,6 +20,7 @@
       <section><h2>Choose a lesson</h2><div class="lesson-grid">
         <article class="lesson-card"><h2><a href="lesson-1-frozen-boundary.html">Lesson 1: frozen versus refit</a></h2><p>Compare a fixed PCA model with a separate model rebuilt from bulk later data.</p></article>
         <article class="lesson-card"><h2><a href="lesson-2-archetypes-diversity.html">Lesson 2: archetypes and diversity</a></h2><p>Read mixture weights and sidecar mechanism coverage as separate optional evidence.</p></article>
+        <article class="lesson-card"><h2><a href="lesson-3-traffic-profiles.html">Lesson 3: five traffic profiles</a></h2><p>Compare tide, spike, routing mix, saturation, and clustered error behavior.</p></article>
       </div></section>
       <section><h2>Run card</h2><dl class="run-card"><dt>Offline PCA</dt><dd><code>uv run sre-pca --source synthetic --compare-refit</code></dd><dt>Live PCA</dt><dd><code>uv run sre-pca --source prometheus --run latest --compare-refit</code></dd><dt>Optional extra</dt><dd><code>uv pip install -e ".[archetypes]"</code></dd><dt>Diversity</dt><dd><code>uv run sre-chaos-diversity --run latest</code></dd></dl></section>
       <section><h2>Follow one result</h2><ol><li>Freeze the historical fit and keep its fingerprint.</li><li>Refit a separate model from the selected later data.</li><li>Compare one row, one timestamp, and caller-impact evidence.</li><li>Return to the archetype or sidecar result without assigning cause from geometry alone.</li></ol><div class="pager"><a href="../04-morning/index.html">Previous: Module 4</a><a href="lesson-1-frozen-boundary.html">Start Lesson 1</a></div></section>

@@ -579,6 +579,8 @@ def test_module5_boundary_lessons_and_report_contract_exist():
         "lesson-1-frozen-boundary.html",
         "lesson-2-archetypes-diversity.md",
         "lesson-2-archetypes-diversity.html",
+        "lesson-3-traffic-profiles.md",
+        "lesson-3-traffic-profiles.html",
     )
     for name in required:
         assert (module_dir / name).is_file(), name
@@ -602,6 +604,11 @@ def test_module5_boundary_lessons_and_report_contract_exist():
     assert "../05-boundaries/index.html" in module4
     assert "module5_explorer.ipynb" in (module_dir / "README.md").read_text(encoding="utf-8")
     assert "module5_explorer.ipynb" in (module_dir / "index.html").read_text(encoding="utf-8")
+    traffic_html = (module_dir / "lesson-3-traffic-profiles.html").read_text(encoding="utf-8")
+    traffic_md = (module_dir / "lesson-3-traffic-profiles.md").read_text(encoding="utf-8")
+    for profile in ("morning-tide", "morning-spike", "morning-mix-shift", "morning-saturation", "morning-error-storm"):
+        assert profile in traffic_html
+        assert profile in traffic_md
 
     schema = (ROOT / "docs" / "reference" / "report-schema.html").read_text(encoding="utf-8")
     for text in (
@@ -618,5 +625,18 @@ def test_module5_boundary_lessons_and_report_contract_exist():
         assert text in schema
 
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    for script in ("sre-pca", "sre-archetypes", "sre-chaos-diversity"):
+    for script in ("sre-pca", "sre-archetypes", "sre-chaos-diversity", "sre-build-datasets"):
         assert script in pyproject
+
+    quickstart = (ROOT / "docs" / "start" / "quickstart.md").read_text(encoding="utf-8")
+    command_ref = (ROOT / "docs" / "reference" / "commands.md").read_text(encoding="utf-8")
+    assert "sre-build-datasets --preset couple-hours" in quickstart
+    assert "sre-build-datasets --resume latest" in quickstart
+    assert "Dataset batch builder" in command_ref
+    assert "--collector-mode remote-write" in quickstart
+    assert "--collector-mode federation" in command_ref
+    assert "Build once, reuse" in (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    assert "do not need to generate a new run" in (ROOT / "docs" / "start" / "choose-an-experience.md").read_text(encoding="utf-8")
+    assert "Parallelism changes calendar time" in (
+        ROOT / "docs" / "technology-stack" / "run-and-report-lifecycle.md"
+    ).read_text(encoding="utf-8")

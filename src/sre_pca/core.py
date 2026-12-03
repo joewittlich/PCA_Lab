@@ -90,6 +90,7 @@ def load_metrics(
     start: datetime | None = None,
     end: datetime | None = None,
     queries: dict[str, str] | None = None,
+    run_label: str | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, str]:
     """Return (metrics, fault_flags, source_used). source: 'auto' | 'prometheus' | 'synthetic'.
 
@@ -100,9 +101,17 @@ def load_metrics(
     url = prom_url or prom.PROM_URL
     if source in ("auto", "prometheus"):
         if prom.is_up(url):
-            df, faults = prom.fetch_metrics(
-                minutes=minutes, step=step, url=url, start=start, end=end, queries=queries,
-            )
+            fetch_args = {
+                "minutes": minutes,
+                "step": step,
+                "url": url,
+                "start": start,
+                "end": end,
+                "queries": queries,
+            }
+            if run_label is not None:
+                fetch_args["run_label"] = run_label
+            df, faults = prom.fetch_metrics(**fetch_args)
             if df.dropna(how="all").shape[0] >= 20:
                 return df, faults, "prometheus"
             if source == "prometheus":

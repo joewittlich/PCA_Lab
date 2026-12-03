@@ -116,3 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(summary, indent=2))
     print(f"Wrote {out / 'diversity.json'}")
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

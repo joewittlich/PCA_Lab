@@ -144,6 +144,115 @@ Stop the stack while keeping Prometheus and Grafana data:
 
 Use `nuke` only when you intentionally want to delete Prometheus and Grafana volumes.
 
+## Build a saved dataset batch
+
+Use the dataset builder when you want Prometheus and run manifests for several lessons without
+starting each scenario by hand. Generate a dataset once, keep the manifest and Prometheus data,
+then let every learner reuse the saved UTC run IDs. A learner does not need to run k6 for the same
+lesson again.
+
+```bash
+uv run sre-build-datasets --preset couple-hours --dry-run
+uv run sre-build-datasets --preset couple-hours
+```
+
+```powershell
+uv run sre-build-datasets --preset couple-hours --dry-run
+uv run sre-build-datasets --preset couple-hours
+```
+
+The `couple-hours` preset runs a short Module 1 smoke, a complete Module 1 default scenario,
+Module 2 dependencies, the Module 3 day profile, and the Module 5 saturation profile. Named
+chapters use a shorter duration scale for this preset, while run manifests preserve the actual
+measured window.
+
+Choose the amount of work before starting:
+
+| Goal | Command | Result |
+|---|---|---|
+| Fast smoke | `--preset smoke` | One five-minute Module 1 run |
+| Shared workshop set | `--preset couple-hours` | Five representative jobs in about 102 scenario minutes |
+| One module | `--preset module-1` through `--preset module-5` | Every job for that module |
+| One explicit set | `--profile module1-smoke,module2-short` | Only the named jobs |
+| Every live scenario | `--preset all` | Complete catalog; expect a long sequential run |
+
+Other presets:
+
+| Preset | Scope |
+|---|---|
+| `smoke` | Five-minute end-to-end Module 1 data |
+| `module-1` | Smoke, default, and long Module 1 scenarios |
+| `module-2` | Short and long dependency scenarios |
+| `module-3` | Busy-day and scheduled-batch scenarios |
+| `module-4` | Job, hops, overlap, and chaos scenarios |
+| `module-5` | Five new traffic profiles |
+| `all` | Every named live scenario |
+
+Use `--profile module1-smoke,module2-short` to select jobs explicitly. Use `--dry-run` to see the
+stack, load script, load duration, scenario profile, and estimated scenario time. Use
+`--duration-scale 0.25` for a faster named-profile run, or `--duration-scale 1` for full chapters.
+
+The duration scale shortens chapter time in the generated evidence. It does not make that evidence
+equivalent to a full-duration lesson. Use full duration for final facilitator recordings and a
+compressed preset for setup, teaching practice, or repeatable smoke data.
+
+The batch writes a ledger under `reports/dataset-batches/`. Resume an interrupted batch with:
+
+```bash
+uv run sre-build-datasets --resume latest
+```
+
+The ledger records each run ID, manifest path, report directories, status, and error. The tool
+stops the load after each scenario and switches Compose stacks as jobs require. It does not delete
+Prometheus or Grafana volumes.
+
+## Parallel isolated datasets with a central collector
+
+When one sequential run is too slow, use one isolated Compose project per job so services, faults,
+entropy, and Prometheus storage cannot leak between simultaneous runs:
+
+```bash
+uv run sre-build-datasets --preset module-5 --isolated --parallel 2 \
+  --collector-mode remote-write --dry-run
+```
+
+Remove `--dry-run` to start the jobs. The builder assigns a project name, unique host ports, a
+separate `reports/dataset-batches/<batch>/<job>/runs/` directory, and a `run_id` external label to
+every source Prometheus series. Resume records this collector mode, parallelism, central URL, and
+port range so `--resume latest` continues with the original topology.
+
+Parallelism is a wall-clock optimization, not a data shortcut. Five 60-minute jobs with
+`--parallel 2` still contain 300 minutes of scenario data and require about three waves, plus build
+and analysis time. Plan CPU, RAM, Docker disk, and host-port capacity accordingly.
+
+Use one of these collector choices:
+
+| Collector mode | Best for | Behavior |
+|---|---|---|
+| `remote-write` | One central continuously updated dataset | Each source sends its labeled samples to the central Prometheus |
+| `federation` | Independent source retention with periodic central aggregation | The central Prometheus scrapes each source's `/federate` endpoint |
+
+`--collector-mode remote-write` sends source samples continuously to
+`http://localhost:9099/api/v1/write`. `--collector-mode federation` keeps the sources independent
+and lets the central Prometheus scrape each source's `/federate` endpoint.
+
+The central collector is started with remote-write receive enabled. Its data persists in the
+`sre-pca-central` Compose project. Query centrally by run:
+
+```text
+run_id=\"batch-module5-saturation\"
+```
+
+The analysis CLI accepts `--run-label` for this selector:
+
+```bash
+uv run sre-pca --source prometheus --prom-url http://localhost:9099 \
+  --run-label batch-module5-saturation --start <utc-start> --end <utc-end>
+```
+
+Use `--central-port`, `--central-url`, and `--base-port` when the defaults conflict with local
+services.
+
 ## Try PCA without Docker
 
 Generate an offline report:

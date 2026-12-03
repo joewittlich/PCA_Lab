@@ -125,6 +125,33 @@ The default tests are offline. Live tests are opt-in and require their matching 
 
 PowerShell users can substitute `.\scripts\lab.ps1 test`, `test-short`, or `test-dependencies`.
 
+## Build saved datasets
+
+You do **not** need to run a live scenario for every learner or every lesson. Build a set of run manifests
+and reports once, retain the Prometheus time series, and reuse those UTC run IDs in notebooks, browser
+exercises, and facilitation sessions.
+
+Preview a repeatable couple-hours dataset set:
+
+```bash
+uv run sre-build-datasets --preset couple-hours --dry-run
+uv run sre-build-datasets --preset couple-hours
+```
+
+Use `--preset all` for every live scenario, `--profile` for an explicit job list, or
+`--resume latest` to continue an interrupted ledger.
+
+Choose one execution model:
+
+| Mode | Command | Tradeoff |
+|---|---|---|
+| Sequential | `--preset couple-hours` | Lowest resource use; one stack at a time |
+| Isolated parallel | `--preset module-5 --isolated --parallel 2` | Multiple isolated stacks; more CPU, RAM, and ports |
+| Parallel plus central storage | add `--collector-mode remote-write` or `federation` | One run-labeled central dataset while source stacks remain isolated |
+
+Parallel execution reduces total wall-clock time; it does not shorten an individual scenario.
+See the [live quick start](docs/start/quickstart.md) for full, compressed, and parallel examples.
+
 ## Repository layout
 
 ```text

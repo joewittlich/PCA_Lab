@@ -207,6 +207,15 @@ def arm_entropy(seed: int) -> None:
         raise RuntimeError("entropy arm failed") from exc
 
 
+def disarm_entropy() -> None:
+    """Disarm entropy draws on every morning sidecar without changing ordinary fault fields."""
+    for base in entropy_bases():
+        try:
+            call_at(base, "/fault/entropy", timeout=1.0, on="false")
+        except SystemExit:
+            pass
+
+
 def set_fault(kind: str, value: str | None = None) -> dict:
     method, path, params = describe_fault(kind, value)
     if kind == "reset":

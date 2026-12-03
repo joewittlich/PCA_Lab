@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Five traffic profiles | Module 5 | PCA Lab</title>
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lesson</a>
+  <header class="mast"><div class="wrap"><p class="brand">PCA Lab / Module 5</p><h1>Five traffic profiles</h1><p class="intro">Compare seasonality, a launch spike, routing mix, saturation, and clustered errors on the same morning pipeline.</p></div></header>
+  <div class="layout wrap">
+    <nav aria-label="Lesson navigation">
+      <h2>On this page</h2>
+      <ul><li><a href="#question">Question</a></li><li><a href="#profiles">Profiles</a></li><li><a href="#first-pass">First pass</a></li><li><a href="#second-pass">Second pass</a></li></ul>
+      <h2>Module</h2>
+      <ul><li><a href="index.html">Overview</a></li><li><a href="lesson-2-archetypes-diversity.html">Previous lesson</a></li><li><a href="../../../notebooks/module5_explorer.ipynb">Module 5 notebook</a></li></ul>
+    </nav>
+    <main id="main" tabindex="-1">
+      <section id="question"><h2>The learner question</h2><p>How does a complex service respond when new evidence comes from seasonality, a launch spike, a routing mix shift, capacity saturation, or a clustered error storm?</p></section>
+      <section id="profiles"><h2>Choose a profile</h2>
+        <table><thead><tr><th>Profile</th><th>Question</th><th>Load</th><th>Scenario</th></tr></thead><tbody>
+          <tr><td>Tide</td><td>Is the boundary sensitive to predictable demand cycles?</td><td><code>load-morning-tide.js</code></td><td><code>morning-tide</code></td></tr>
+          <tr><td>Launch spike</td><td>Is the alarm volume, retries, or a changed relationship?</td><td><code>load-morning-spike.js</code></td><td><code>morning-spike</code></td></tr>
+          <tr><td>Mix shift</td><td>Does the boundary detect a changed work shape at constant volume?</td><td><code>load-morning-mix-shift.js</code></td><td><code>morning-mix-shift</code></td></tr>
+          <tr><td>Saturation</td><td>Does pressure cross the boundary before caller failure?</td><td><code>load-morning-saturation.js</code></td><td><code>morning-saturation</code></td></tr>
+          <tr><td>Error storm</td><td>Which result names the symptom, geometry, or mechanism?</td><td><code>load-morning-error-storm.js</code></td><td><code>morning-error-storm</code></td></tr>
+        </tbody></table>
+        <h3>Common run card</h3>
+        <dl class="run-card"><dt>Baseline</dt><dd>10 minutes</dd><dt>Duration</dt><dd>60 minutes</dd><dt>Load</dt><dd><code>load-bg 90m 20</code></dd><dt>Feature sets</dt><dd><code>morning-user</code> and <code>morning</code></dd><dt>Seed</dt><dd>Recorded in the run manifest</dd></dl>
+      </section>
+      <section>
+        <h2>Start one profile</h2>
+        <pre><code>Bash
+LOAD_SCRIPT=/scripts/load-morning-tide.js ./scripts/lab.sh load-bg 90m 20
+./scripts/lab.sh scenario --profile morning-tide
+
+PowerShell
+$env:LOAD_SCRIPT="/scripts/load-morning-tide.js"
+.\scripts\lab.ps1 load-bg 90m 20
+Remove-Item Env:LOAD_SCRIPT
+.\scripts\lab.ps1 scenario --profile morning-tide</code></pre>
+        <p>Replace <code>tide</code> and <code>load-morning-tide.js</code> with <code>spike</code>, <code>mix-shift</code>, <code>saturation</code>, or <code>error-storm</code>. Use the scenario and load script together.</p>
+      </section>
+      <section id="first-pass"><h2>First pass: observe and ask</h2><p>After the baseline, choose one local timestamp and record the UTC row, run ID, seed, one raw measurement, units, and first explanation.</p><label for="observation">Observation and first explanation</label><textarea id="observation" rows="5"></textarea></section>
+      <section>
+        <h2>Replay and compare</h2>
+        <pre><code>uv run sre-pca --run latest --features morning-user --train-chapters baseline --compare-refit --reports-dir reports/module5-profile-user
+uv run sre-pca --run latest --features morning --train-chapters baseline --compare-refit --reports-dir reports/module5-profile-morning
+uv run sre-chaos-diversity --run latest --reports-dir reports/module5-profile-diversity
+uv run sre-archetypes --run latest --features morning --train-chapters baseline --compare-refit --n-archetypes 3 --reports-dir reports/module5-profile-archetypes</code></pre>
+      </section>
+      <section id="second-pass"><h2>Second pass: revisit the evidence</h2><p>Return to the same timestamp. Compare geometry, mechanism, caller impact, and the profile's traffic shape. Name what remains uncertain.</p><label for="explanation">Revised explanation and next check</label><textarea id="explanation" rows="5"></textarea><button type="button" id="save-notes">Save notes as text</button><p role="status"></p></section>
+      <section><h2>When you are done</h2><ul><li>Name one profile and its traffic shape.</li><li>Cite one timestamp and raw measurement.</li><li>Explain the frozen-versus-refit fact for that row.</li><li>Distinguish PCA, archetype, and sidecar evidence.</li><li>Name one check geometry cannot complete.</li></ul><div class="pager"><a href="lesson-2-archetypes-diversity.html">Previous lesson</a><a href="index.html">Module overview</a></div></section>
+    </main>
+  </div>
+  <script>
+    const save=document.querySelector("#save-notes"),status=document.querySelector("[role=status]");
+    save.addEventListener("click",()=>{const text=["Module 5, Lesson 3: Five traffic profiles",document.querySelector("#observation").value,document.querySelector("#explanation").value].join("\n\n");const url=URL.createObjectURL(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="module5-traffic-profile-notes.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent="Notes are ready to save.";});
+  </script>
+</body>
+</html>

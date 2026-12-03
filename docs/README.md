@@ -19,6 +19,12 @@ Open the [HTML documentation landing page](index.html) for a browser-first cours
 
 If you are not sure which experience fits, use [Choose an experience](start/choose-an-experience.md).
 
+Live data is a prerequisite, not a per-learner requirement. The
+[dataset builder](start/quickstart.md#build-a-saved-dataset-batch) can generate one shared set of
+manifests and reports. Learners can reopen the saved UTC run IDs without rerunning each lesson.
+Use sequential mode on a normal laptop, or isolated parallel mode with remote-write or federation
+when the machine has enough CPU, RAM, and available ports.
+
 ## The learning sequence
 
 The two-pass pattern is the same for live and recorded exercises:
@@ -38,6 +44,7 @@ A missed flag or surprising score can still support a useful explanation.
 | [Module 2: dependencies](modules/02-dependencies/README.md) | Where does a dependency failure appear? | [Where it sits](modules/02-dependencies/lesson-1-where-it-sits.md), [Wave and breaker](modules/02-dependencies/lesson-2-wave-and-breaker.md) |
 | [Module 3: regimes](modules/03-regimes/README.md) | When is a healthy operating level incident-like? | [Busy day](modules/03-regimes/lesson-1-busy-day.md), [The job](modules/03-regimes/lesson-2-the-job.md) |
 | [Module 4: the morning](modules/04-morning/README.md) | How do user-facing symptoms move across a pipeline? | [The job](modules/04-morning/lesson-1-the-job.md), [Three hops](modules/04-morning/lesson-2-three-hops.md), [Overlapping morning](modules/04-morning/lesson-3-overlapping-morning.md), [Sort chaos](modules/04-morning/lesson-4-sort-chaos.md) |
+| [Module 5: frozen boundaries](modules/05-boundaries/README.md) | How do frozen, refit, and archetype boundaries respond to new behavior? | [Frozen boundary](modules/05-boundaries/lesson-1-frozen-boundary.md), [Archetypes and diversity](modules/05-boundaries/lesson-2-archetypes-diversity.md), [Traffic profiles](modules/05-boundaries/lesson-3-traffic-profiles.md) |
 
 Browser lesson sites:
 
@@ -46,6 +53,7 @@ Browser lesson sites:
 - [Module 2: dependencies](modules/02-dependencies/index.html)
 - [Module 3: regimes](modules/03-regimes/index.html)
 - [Module 4: the morning](modules/04-morning/index.html)
+- [Module 5: frozen boundaries](modules/05-boundaries/index.html)
 
 Each live module has a browser lesson site that follows the two-pass learning pattern:
 
@@ -53,6 +61,7 @@ Each live module has a browser lesson site that follows the two-pass learning pa
 - [Module 2 HTML site](modules/02-dependencies/index.html)
 - [Module 3 HTML site](modules/03-regimes/index.html)
 - [Module 4 HTML site](modules/04-morning/index.html)
+- [Module 5 HTML site](modules/05-boundaries/index.html)
 
 Module 1 is the recommended first live module. The recorded first-on-call exercise is the lowest-barrier starting option.
 

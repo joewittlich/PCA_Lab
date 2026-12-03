@@ -360,11 +360,14 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="sre-chaos-judge")
     parser.add_argument("--run", default="latest")
+    parser.add_argument("--runs-dir", default=str(runs.RUNS_DIR))
+    parser.add_argument("--prom-url", default=prom.PROM_URL)
+    parser.add_argument("--run-label", default=None)
     parser.add_argument("--user-dir", required=True)
     parser.add_argument("--morning-dir", required=True)
     parser.add_argument("--reports-dir", required=True)
     args = parser.parse_args(argv)
-    manifest = runs.resolve_run(args.run, runs.RUNS_DIR)
+    manifest = runs.resolve_run(args.run, Path(args.runs_dir))
     entropy = manifest.get("entropy") or {}
     bins_path = Path(entropy.get("bins") or "")
     if not bins_path.is_file():
@@ -389,7 +392,13 @@ def main(argv: list[str] | None = None) -> int:
         if scores.index.tz is None:
             scores.index = scores.index.tz_localize("UTC")
         start, end = runs.query_window(manifest)
-        frame, _faults = prom.fetch_metrics(start=start, end=end, queries=prom.FEATURE_SETS[features])
+        frame, _faults = prom.fetch_metrics(
+            start=start,
+            end=end,
+            queries=prom.FEATURE_SETS[features],
+            url=args.prom_url,
+            run_label=args.run_label,
+        )
         kept = core.preprocess(frame)
         raw = kept.reindex(scores.index)
         table = corroborate(
