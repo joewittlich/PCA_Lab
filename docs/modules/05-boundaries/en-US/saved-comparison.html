@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-key="boundary.title">One reading, two models | Module 5 | PCA Lab</title>
+  <style>
+    :root { color-scheme: light; font: 1.05rem/1.6 "Source Sans 3", "Segoe UI", sans-serif; color: #18313b; background: #f3f6f3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow-wrap: anywhere; }
+    main { max-inline-size: 48rem; margin-inline: auto; background: white; padding: clamp(1rem, 4vw, 3rem); border-block-start: .5rem solid #086355; }
+    h1 { font: 500 clamp(2rem, 6vw, 3rem)/1.15 Georgia, serif; margin-block: .3rem 1rem; }
+    h2 { font-size: 1.25rem; line-height: 1.3; }
+    p, label, figcaption { max-inline-size: 66ch; }
+    label, summary { font-weight: 650; }
+    label, textarea { display: block; }
+    textarea { width: 100%; min-height: 6rem; margin-block: .5rem 1rem; padding: .6rem; font: inherit; resize: vertical; }
+    details { margin-block: 1rem; padding: .65rem 1rem; background: #eef5ee; border-inline-start: .22rem solid #086355; }
+    summary { cursor: pointer; padding-block: .35rem; }
+    a { color: #075a50; }
+    button { background: #086355; color: white; border: 0; border-radius: .3rem; font: inherit; padding: .5rem 1rem; cursor: pointer; }
+    :focus-visible { outline: .2rem solid #9a4800; outline-offset: .18rem; }
+    footer { border-block-start: 1px solid #abbbb5; margin-block-start: 2rem; padding-block-start: .75rem; }
+    @media print { main { margin: 0; padding: 0; } button, footer { display: none; } }
+    table {
+      border-collapse: collapse;
+      inline-size: 100%;
+      margin-block: 0.75rem 1.25rem;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.95rem;
+    }
+
+    caption {
+      text-align: start;
+      font-weight: 700;
+      padding-block: 0.5rem;
+    }
+
+    th,
+    td {
+      border-block-end: 1px solid #bdcfca;
+      text-align: start;
+      vertical-align: top;
+      padding: 0.55rem clamp(0.25rem, 1.2vw, 0.8rem);
+    }
+
+    th {
+      background: #e7f2eb;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1 data-key="boundary.heading">One reading, two models</h1>
+  <p data-key="boundary.question">A teammate wants to use a new model on call. Can two models give the same sample different statuses? What would you check before you use the new model?</p>
+  <p data-key="boundary.source">This five-minute exercise uses two samples from a synthetic run. Principal component analysis (PCA) finds directions in which measurements vary together. Work on your own or with a partner. One person reads the measurements. The other records the first explanation. Switch roles for the second pass.</p>
+  <section id="first-pass">
+    <h2 data-key="boundary.first">First pass: observe and ask</h2>
+    <p data-key="boundary.p95">The p95 request time is the time at or below which about 95 of every 100 requests finish. Read the two samples in order. Times use the local clock of the saved run.</p>
+    <table>
+      <caption data-key="boundary.rawCaption">Request time on December 4, 2026</caption>
+      <thead><tr><th scope="col" data-key="boundary.clock">Local time (UTC−06:00)</th><th scope="col" data-key="boundary.raw">p95 request time (ms)</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><time datetime="2026-12-04T16:41:20Z">10:41:20</time></th><td>40.7</td></tr>
+        <tr><th scope="row"><time datetime="2026-12-04T16:41:35Z">10:41:35</time></th><td>436.4</td></tr>
+      </tbody>
+    </table>
+    <label for="observation" data-key="boundary.note1">Record the second time and its value with units. What changed? What might explain it? “I don’t know yet” is a valid answer.</label>
+    <textarea id="observation" dir="auto" rows="3"></textarea>
+    <details><summary data-key="boundary.helpRaw">Help me compare the request times.</summary>
+      <p data-key="boundary.rawHint">Divide the second value by the first to see how many times as long requests took at p95. Two samples give you a change in request time. To learn how long it lasted, you would need nearby samples.</p>
+    </details>
+  </section>
+  <section id="second-pass">
+    <h2 data-key="boundary.second">Second pass: revise and explain</h2>
+    <details><summary data-key="boundary.show">Show both model results for 10:41:35.</summary>
+      <p data-key="boundary.training">The frozen model learned from 232 earlier samples. The refit model learned from all 540 samples, including the one you recorded. Each model scored the same 11 measurements at that time.</p>
+      <table>
+        <caption data-key="boundary.comparison">Model results for the second sample (rounded)</caption>
+        <thead><tr><th scope="col" data-key="boundary.model">Model</th><th scope="col" data-key="boundary.score">Reconstruction error</th><th scope="col" data-key="boundary.threshold">Threshold</th><th scope="col" data-key="boundary.status">Status</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-key="boundary.frozen">Frozen</th><td>10578.016</td><td>1.230</td><td><code>outside</code></td></tr>
+          <tr><th scope="row" data-key="boundary.refit">Refit</th><td>0.888</td><td>7.681</td><td><code>inside</code></td></tr>
+        </tbody>
+      </table>
+    </details>
+    <details><summary data-key="boundary.helpScore">How can I check each status?</summary>
+      <p data-key="boundary.method">The lab scales each measurement and uses the directions kept by PCA to reconstruct the sample. It squares the difference between each scaled reading and its reconstruction. The sum is the reconstruction error. This score has no time unit.</p>
+      <p data-key="boundary.compare">Compare each score with its own threshold. The lab sets that threshold at the 99th percentile of the training errors. A score above it gets the status outside. Including a slowdown in training can make similar readings easier for the model to rebuild.</p>
+      <a href="../../01-one-service/en-US/pca-math.md" data-key="boundary.math">See a worked PCA calculation.</a>
+    </details>
+    <p><a href="#first-pass" data-key="boundary.return">Return to your first observation.</a></p>
+    <label for="explanation" data-key="boundary.note2">Give your teammate a handoff. Cite the same time and request time. Which score and threshold support your explanation? What would you revise or keep? What is still unknown, and what would you check next?</label>
+    <textarea id="explanation" dir="auto" rows="4"></textarea>
+    <details><summary data-key="boundary.review">Review your handoff alone or with a partner.</summary>
+      <p data-key="boundary.reviewText">Can another responder find your sample and check one score against its threshold? Ask which evidence would tell you whether callers still experienced slow requests. Before adopting the refit model, how could you test it on a later run that neither model saw during training?</p>
+    </details>
+    <button type="button" id="save-notes" hidden data-key="boundary.save">Save notes as text</button>
+    <p role="status"></p>
+    <template id="empty" data-key="boundary.empty">Enter an answer before saving.</template>
+    <template id="saved" data-key="boundary.saved">Your notes are ready to save.</template>
+    <noscript><p data-key="boundary.keep">Copy your notes to a text file to save them.</p></noscript>
+  </section>
+  <footer><p><a href="../lesson-1-frozen-boundary.html" data-key="boundary.live">Try the same comparison with your own report.</a></p>
+    <p><a href="saved-comparison.md" data-key="boundary.sourceLink">Find the source rows, facilitator notes, and translation guide.</a></p></footer>
+</main>
+  <script>
+    const fields = Array.from(document.querySelectorAll('textarea'));
+    const save = document.querySelector('button');
+    const feedback = document.querySelector('[role=status]');
+    save.hidden = false;
+    save.addEventListener('click', () => {
+      if (fields.every(field => !field.value.trim())) {
+        feedback.textContent = document.querySelector('#empty').content.textContent;
+        fields[0].focus();
+        return;
+      }
+      const notes = [document.title, ...fields.flatMap(field => [field.labels[0].textContent, field.value.trim()])].join('\n\n');
+      const url = URL.createObjectURL(new Blob([notes + '\n'], {type: 'text/plain;charset=utf-8'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'module5-saved-comparison-notes.txt';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      feedback.textContent = document.querySelector('#saved').content.textContent;
+    });
+  </script>
+</body>
+</html>
