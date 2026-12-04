@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en-US" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-key="title">One reading, two models</title>
+  <style>
+    :root { color-scheme: light dark; font: 100%/1.55 system-ui, sans-serif; }
+    body { max-inline-size: 44rem; margin: auto; padding: 1rem; }
+    h1, h2 { line-height: 1.2; }
+    section { margin-block: 2rem; }
+    table { border-collapse: collapse; margin-block: 1rem; }
+    th, td { text-align: start; padding: .35rem .6rem; border-block-end: 1px solid GrayText; }
+    caption, label, summary { font-weight: 650; text-align: start; }
+    summary { cursor: pointer; }
+    details { margin-block: 1rem; }
+    textarea { display: block; box-sizing: border-box; inline-size: 100%; font: inherit; margin-block: .4rem; }
+    :focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+    @media (max-width: 24rem) {
+      body { padding: .5rem; }
+      th, td { padding-inline: .2rem; }
+    }
+    @media print { textarea { min-block-size: 5em; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1 data-key="heading">One reading, two models</h1>
+  <p data-key="question">A teammate wants to use a new model on call. Can the same request time have a different status in each model? What would you check before using the new one?</p>
+  <p data-key="source">Use these two samples from one synthetic run of PCA Lab. You can work offline. If you work in pairs, one person reads the measurements and the other writes the first explanation. Switch roles for the second pass.</p>
+  <section id="first-pass">
+    <h2 data-key="first">First pass — what changed?</h2>
+    <p data-key="p95">The p95 request time is the time at or below which about 95 of every 100 requests finish. Read the two samples in order. Times use the local clock of the saved run.</p>
+    <table>
+      <caption data-key="rawCaption">Request time on December 4, 2026</caption>
+      <thead><tr><th scope="col" data-key="clock">Local time (UTC−06:00)</th><th scope="col" data-key="raw">p95 request time (ms)</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><time datetime="2026-12-04T16:41:20Z">10:41:20</time></th><td>40.7</td></tr>
+        <tr><th scope="row"><time datetime="2026-12-04T16:41:35Z">10:41:35</time></th><td>436.4</td></tr>
+      </tbody>
+    </table>
+    <label for="observation" data-key="note1">Record the second time and its value with units. What changed? What might explain it? “I don’t know yet” is a valid answer.</label>
+    <textarea id="observation" rows="3"></textarea>
+    <details><summary data-key="helpRaw">Help me compare the request times.</summary>
+      <p data-key="rawHint">Divide the second value by the first to see how many times as long requests took at p95. Two samples give you a change in request time. To learn how long it lasted, you would need nearby samples.</p>
+    </details>
+  </section>
+  <section id="second-pass">
+    <h2 data-key="second">Second pass — revisit the second sample</h2>
+    <details><summary data-key="show">Show both model results for 10:41:35.</summary>
+      <p data-key="training">The frozen model learned from 232 earlier samples. The refit model learned from all 540 samples, including the one you recorded. Each model scored the same 11 measurements at that time.</p>
+      <table>
+        <caption data-key="comparison">Model results for the second sample (rounded)</caption>
+        <thead><tr><th scope="col" data-key="model">Model</th><th scope="col" data-key="score">Error score</th><th scope="col" data-key="threshold">Threshold</th><th scope="col" data-key="status">Status</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-key="frozen">Frozen</th><td>10578.016</td><td>1.230</td><td><code>outside</code></td></tr>
+          <tr><th scope="row" data-key="refit">Refit</th><td>0.888</td><td>7.681</td><td><code>inside</code></td></tr>
+        </tbody>
+      </table>
+    </details>
+    <details><summary data-key="helpScore">How can I check each status?</summary>
+      <p data-key="method">Principal component analysis (PCA) finds directions in which measurements vary together. The lab uses some directions to rebuild each sample. It first scales the measurements. After it rebuilds the sample, it squares each remaining difference and adds those squares. This error score has no time unit.</p>
+      <p data-key="compare">Compare each score with its own threshold. The lab sets that threshold at the 99th percentile of the training errors. A score above it gets the status outside. Including a slowdown in training can make similar readings easier for the model to rebuild.</p>
+      <a href="../../01-one-service/en-US/pca-math.md" data-key="math">See a worked PCA calculation.</a>
+    </details>
+    <p><a href="#first-pass" data-key="return">Return to your first observation.</a></p>
+    <label for="revision" data-key="note2">Give your teammate a handoff. Cite the same time and request time. Which score and threshold support your explanation? What would you revise or keep? What is still unknown, and what would you check next?</label>
+    <textarea id="revision" rows="4"></textarea>
+    <details><summary data-key="review">Review your handoff alone or with a partner.</summary>
+      <p data-key="reviewText">Can another responder find your sample and check one score against its threshold? Ask which evidence would tell you whether callers still experienced slow requests. Before adopting the refit model, how could you test it on a later run that neither model saw during training?</p>
+    </details>
+    <p data-key="keep">Copy your notes before closing this page.</p>
+  </section>
+  <nav><p><a href="../lesson-1-frozen-boundary.html" data-key="live">Try the same comparison with your own report.</a></p>
+    <p><a href="saved-comparison.md" data-key="sourceLink">Find the source rows, facilitator notes, and translation guide.</a></p></nav>
+</main>
+</body>
+</html>

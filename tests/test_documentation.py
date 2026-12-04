@@ -1,10 +1,44 @@
 """Consistency checks for learner-facing documentation."""
 
+import csv
+import json
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import unquote
 
+from bs4 import BeautifulSoup
+
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_saved_comparison_matches_evidence_and_catalog():
+    module = ROOT / "docs" / "modules" / "05-boundaries"
+    page = BeautifulSoup((module / "en-US/saved-comparison.html").read_text(encoding="utf-8"), "html.parser")
+    with (module / "evidence/saved-comparison.csv").open(encoding="utf-8", newline="") as source:
+        samples = list(csv.DictReader(source))
+    observed = page.select("#first-pass tbody tr")
+    assert len(observed) == len(samples) == 2
+    local_clock = timezone(timedelta(hours=-6))
+    for row, sample in zip(observed, samples, strict=True):
+        instant = datetime.fromisoformat(sample["timestamp_utc"])
+        assert datetime.fromisoformat(row.time["datetime"].replace("Z", "+00:00")) == instant
+        assert row.time.get_text() == instant.astimezone(local_clock).strftime("%H:%M:%S")
+        assert row.td.get_text() == f"{float(sample['lat_p95']) * 1000:.1f}"
+
+    sample = samples[1]
+    results = page.select("#second-pass details tbody tr")
+    for row, model in zip(results, ("frozen", "refit"), strict=True):
+        assert row.th["data-key"] == model
+        assert [cell.get_text() for cell in row.select("td")] == [
+            f"{float(sample[f'{model}_recon_error']):.3f}",
+            f"{float(sample[f'{model}_threshold']):.3f}",
+            sample[f"{model}_status"],
+        ]
+    catalog = json.loads((module / "en-US/saved-comparison.strings.json").read_text(encoding="utf-8"))
+    keyed = page.select("[data-key]")
+    assert len(keyed) == len(catalog["strings"])
+    assert catalog == {"locale": "en-US", "strings": {item["data-key"]: item.get_text() for item in keyed}}
 
 
 def _markdown_files() -> list[Path]:
