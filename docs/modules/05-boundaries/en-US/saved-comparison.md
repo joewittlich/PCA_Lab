@@ -1,6 +1,6 @@
 # Teaching and translating the saved comparison
 
-Open [One reading, two models](saved-comparison.html) in a browser. The activity works as a single file with JavaScript off. Allow about five minutes. Keep this guide for the debrief.
+Open [One reading, two models](saved-comparison.html) in a browser. The activity works as a single file. Use **Save notes as text** to keep both answers. With JavaScript off, copy the notes to a text file. Allow about five minutes. Keep this guide for the debrief.
 
 ## Facilitate the handoff
 
@@ -22,13 +22,13 @@ Use the [Lesson 1 command](../lesson-1-frozen-boundary.md#1-run-the-synthetic-co
 
 ## Translation keys and terms
 
-The US English source is in `en-US`. The [string catalog](saved-comparison.strings.json) maps each learner-facing `data-key` to its text. Copy the page and catalog into a sibling language folder (for example, `es` or `ar`). Update the catalog locale, the HTML language, and the text for each matching key. Set `dir="rtl"` for a right-to-left language. Translate the guide and update its local links. Keep evidence shared across languages.
+The US English source is in `en-US`. The [string catalog](saved-comparison.strings.json) uses the `boundary.` prefix and maps each learner-facing `data-key` to its text. Copy the page and catalog into a sibling language folder (for example, `es` or `ar`). Update the catalog locale, the HTML language, and the text for each matching key. Set `dir="rtl"` for a right-to-left language. Translate the guide and update its local links. Keep evidence shared across languages. Use the [first on-call translation guide](../../00-first-on-call/en-US/translation-guide.html) for the lab’s conventions.
 
 | Term | Meaning in this exercise | Keep when reading a report |
 |---|---|---|
 | Frozen model | A model that keeps the settings it learned from earlier samples. | `frozen_status` |
 | Refit model | A second model that learns its own settings from a selected set of samples. | `refit_status` |
-| Error score | The sum of squared differences between scaled measurements and their reconstruction. | `frozen_recon_error`, `refit_recon_error` |
+| Reconstruction error | The sum of squared differences between scaled measurements and their reconstruction. | `frozen_recon_error`, `refit_recon_error` |
 | Threshold | The score used to mark the model boundary. | `frozen_threshold`, `refit_threshold` |
 | Request time at p95 | About 95 percent of requests finish in this time or less. | `lat_p95` (seconds in the CSV) |
 

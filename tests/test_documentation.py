@@ -29,7 +29,7 @@ def test_saved_comparison_matches_evidence_and_catalog():
     sample = samples[1]
     results = page.select("#second-pass details tbody tr")
     for row, model in zip(results, ("frozen", "refit"), strict=True):
-        assert row.th["data-key"] == model
+        assert row.th["data-key"] == f"boundary.{model}"
         assert [cell.get_text() for cell in row.select("td")] == [
             f"{float(sample[f'{model}_recon_error']):.3f}",
             f"{float(sample[f'{model}_threshold']):.3f}",
