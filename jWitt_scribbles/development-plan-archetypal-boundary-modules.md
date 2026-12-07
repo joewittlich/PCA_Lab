@@ -10,7 +10,7 @@ Create a focused Module 5: **Frozen boundary, new data**.
 - Separate two operations:
   - **Project:** apply frozen coefficients or polytope vertices to later bins.
   - **Refit:** include later bins and report the resulting changed coefficients or vertices.
-- Keep UTC run IDs and sidecar evidence in both operations.
+- Keep run IDs and sidecar evidence in both operations.
 
 ## 2. Extend model and report contracts
 

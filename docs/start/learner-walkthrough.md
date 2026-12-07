@@ -27,7 +27,7 @@ While load and the scenario run, ask the learner to record:
 
 | Evidence field | Learner value |
 |---|---|
-| UTC run ID | |
+| run ID | |
 | Local timestamp | |
 | Chapter or phase | |
 | Raw measurement | |
@@ -111,7 +111,7 @@ Missed flags and surprising scores can support a good explanation.
 
 The learner is complete when they can show:
 
-- [ ] The UTC run ID
+- [ ] The run ID
 - [ ] One local timestamp
 - [ ] One raw measurement and unit
 - [ ] Whether the sample was flagged

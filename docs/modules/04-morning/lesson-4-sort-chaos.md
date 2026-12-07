@@ -30,7 +30,7 @@ Use [live prerequisites](../../start/live-prerequisites.md), [report anatomy](..
 - Complete Lesson 3 before the chaos bonus.
 - The load returns before the scenario starts.
 - Both fits use `morning-user` and `morning`.
-- The UTC run ID and entropy seed are recorded.
+- The run ID and entropy seed are recorded.
 
 ## What you will observe
 
@@ -65,7 +65,7 @@ LOAD_SCRIPT=/scripts/load-morning.js ./scripts/lab.sh load-bg 90m 20
 ./scripts/lab.sh scenario --profile morning-chaos
 ```
 
-The scenario prints a UTC run id and a seed. Copy both. Grafana's clock is the local time on this computer.
+The scenario prints a run ID and a seed. Ordinary runs use UTC IDs; isolated batch runs use descriptive central labels. Copy both. Grafana's clock is the local time on this computer.
 
 | Clock | Length | What to record |
 |---|---|---|

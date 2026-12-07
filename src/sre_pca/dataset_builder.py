@@ -276,7 +276,8 @@ def make_run_context(
     base_port: int,
     reports_dir: Path,
 ) -> RunContext:
-    slug = f"{batch_id}-{job.name}".replace("_", "-").lower()
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    slug = f"{batch_id}-{job.name}-{stamp}-{index}".replace("_", "-").lower()
     base = base_port + index * 100
     ports = {name: base + offset for offset, name in enumerate(PORT_NAMES)}
     runs_dir = reports_dir / batch_id / job.name / "runs"
@@ -515,8 +516,7 @@ def stack_down(root: Path, stack: str, context: RunContext | None = None) -> Non
 def begin_load(root: Path, job: DatasetJob, rps: int, context: RunContext | None = None) -> dict:
     runs_dir = context.runs_dir if context else runs.RUNS_DIR
     env = context.service_environment() if context else None
-    run_command(
-        [
+    command = [
             sys.executable,
             "-m",
             "sre_pca.runs",
@@ -527,7 +527,11 @@ def begin_load(root: Path, job: DatasetJob, rps: int, context: RunContext | None
             job.load_duration,
             "--rps",
             str(rps),
-        ],
+        ]
+    if context is not None:
+        command += ["--run-id", context.run_label]
+    run_command(
+        command,
         cwd=root,
         env=env,
     )
@@ -557,15 +561,18 @@ def stop_load(root: Path, stack: str, context: RunContext | None = None) -> None
     except subprocess.CalledProcessError:
         pass
     try:
+        load_end = [
+            sys.executable,
+            "-m",
+            "sre_pca.runs",
+        ]
+        if context is not None:
+            load_end += ["--runs-dir", str(context.runs_dir)]
+        load_end += ["load-end"]
+        if context is not None:
+            load_end += ["--run-id", context.run_label]
         run_command(
-            [
-                sys.executable,
-                "-m",
-                "sre_pca.runs",
-                "--runs-dir",
-                str(context.runs_dir if context else runs.RUNS_DIR),
-                "load-end",
-            ],
+            load_end,
             cwd=root,
             env=context.service_environment() if context else None,
         )
@@ -931,7 +938,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("none", "remote-write", "federation"),
         default="none",
     )
-    parser.add_argument("--central-url", default="http://localhost:9099")
+    parser.add_argument("--central-url", default=None)
     parser.add_argument("--central-port", type=int, default=9099)
     parser.add_argument("--base-port", type=int, default=11000)
     return parser
@@ -1063,6 +1070,8 @@ def run_parallel_batch(
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.central_url is None:
+        args.central_url = f"http://localhost:{args.central_port}"
     root = Path(__file__).resolve().parents[2]
     rps = args.rps
     if args.resume is None and args.preset == "couple-hours" and args.duration_scale == 1.0:

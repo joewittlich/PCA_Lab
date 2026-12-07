@@ -65,6 +65,45 @@ def test_duration_and_load_manifest(tmp_path):
     assert (tmp_path / "active-load").read_text(encoding="utf-8").strip() == manifest["run_id"]
 
 
+def test_explicit_run_id_is_used_by_load_manifest(tmp_path):
+    manifest = runs.begin_load(
+        "40m",
+        "20",
+        tmp_path,
+        now=T0,
+        run_id="all-running-20261202-module1-smoke",
+    )
+    assert manifest["run_id"] == "all-running-20261202-module1-smoke"
+    saved = json.loads(
+        (tmp_path / "all-running-20261202-module1-smoke.json").read_text(encoding="utf-8")
+    )
+    assert saved["load"]["duration"] == "40m"
+
+
+def test_explicit_run_id_is_reused_by_the_scenario(tmp_path):
+    load = runs.begin_load(
+        "40m",
+        "20",
+        tmp_path,
+        now=T0,
+        run_id="all-running-20261202-module1-smoke",
+    )
+    scenario = runs.begin_scenario(tmp_path, T0 + timedelta(minutes=1))
+    assert load["run_id"] == "all-running-20261202-module1-smoke"
+    assert scenario["run_id"] == load["run_id"]
+
+
+def test_run_id_validation_rejects_paths(tmp_path):
+    with pytest.raises(ValueError, match="letters, numbers"):
+        runs.begin_load(
+            "40m",
+            "20",
+            tmp_path,
+            now=T0,
+            run_id="../unsafe",
+        )
+
+
 def test_scenario_attaches_to_the_load_and_records_bounds(tmp_path):
     runs.begin_load("40m", 20, tmp_path, now=T0)
     now, sleep = _clock(T0 + timedelta(minutes=2))

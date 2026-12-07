@@ -184,7 +184,7 @@ For each artifact, explain:
 The guide should include a short traceability example:
 
 1. Choose a local timestamp
-2. Find the UTC run ID
+2. Find the run ID
 3. Open the matching report
 4. Find the nearest row in `scores.csv`
 5. Compare the raw measurement in Grafana or `raw_metrics.png`
@@ -257,7 +257,7 @@ Iteration 1 should use these rules across the new files:
 - Use one canonical name for one concept.
 - Define a term once, then link to the glossary.
 - Put a unit beside every raw learner measurement.
-- Distinguish UTC run IDs from local display clocks.
+- Distinguish run IDs from local display clocks.
 - Put commands beside the action they perform.
 - Separate setup from interpretation.
 - Keep theory on demand.

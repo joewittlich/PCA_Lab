@@ -66,7 +66,7 @@ You are done with lesson 3 when:
 
 You are done with the bonus lesson when:
 
-- You started the scenario as soon as the load returned, and you kept the UTC run id.
+- You started the scenario as soon as the load returned, and you kept the run ID.
 - Both fits are `morning-user` and `morning`. Neither is `app`. Neither used `--train-chapters` or `--baseline-minutes`.
 - You can point to one local bin and say each fit's outcome with the printed string (`hit`, `fail_ambiguous`, `fail_flat`, `fail_wrong`, `miss`, `false_positive`, `true_negative`, `lost_impact`, `lost_quiet`, `lost_gap`).
 - You did not need the fault timeline to be painted on for that bin.

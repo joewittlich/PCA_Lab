@@ -15,7 +15,7 @@
       <section id="question"><h2>The learner question</h2><p>What is different between keeping an old PCA convention fixed and allowing later bulk data to rebuild the convention?</p><p><a href="en-US/saved-comparison.html">Try the saved comparison in five minutes.</a> You only need a browser.</p></section>
       <section id="run"><h2>Run card</h2><dl class="run-card"><dt>Offline source</dt><dd>Synthetic</dd><dt>Live source</dt><dd>Prometheus run manifest</dd><dt>Frozen operation</dt><dd>Historical baseline coefficients</dd><dt>Refit operation</dt><dd>Separate model from all rows or named chapters</dd><dt>Reports</dt><dd><code>summary.json</code>, <code>scores.csv</code>, frozen/refit model JSON</dd></dl></section>
       <section>
-        <h2>What you need</h2><ul><li>A replayable run or the synthetic source.</li><li>One explicit historical baseline.</li><li>The refit is a separate model, not a mutation of the frozen model.</li><li>Keep the UTC run ID if the source is live.</li></ul>
+        <h2>What you need</h2><ul><li>A replayable run or the synthetic source.</li><li>One explicit historical baseline.</li><li>The refit is a separate model, not a mutation of the frozen model.</li><li>Keep the run ID if the source is live.</li></ul>
         <h2>Run the comparison</h2>
         <pre><code>Bash
 uv run sre-pca --source synthetic --compare-refit --reports-dir reports/module5-synthetic

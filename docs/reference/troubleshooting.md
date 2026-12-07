@@ -103,7 +103,7 @@ Symptom:
 - The analysis misses the scenario
 - The score window starts at the wrong time
 
-Use `--run latest` or the exact UTC run ID:
+Use `--run latest` or the exact run ID:
 
 ```bash
 ./scripts/lab.sh analyze --source prometheus --run <run_id>

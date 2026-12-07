@@ -366,7 +366,7 @@ Use Module 1 as the documentation standard.
 - Create a canonical glossary.
 - Add diagrams for:
   - Load and scenario timing
-  - UTC run IDs and local Grafana clocks
+  - run IDs and local Grafana clocks
   - Data flow from service to report
   - Baseline versus held-out versus after-run samples
 - Move detailed math to method pages.
@@ -520,7 +520,7 @@ This is one of the strongest areas.
 The repository consistently distinguishes:
 
 - Local clocks for Grafana and learner-facing displays
-- UTC run IDs for manifests and replay
+- run IDs for manifests and replay
 - Prometheus query windows
 - Scenario chapter boundaries
 - Stored JSON and saved reports
@@ -676,7 +676,7 @@ Use the following measures for future documentation work:
 | Optional help | Every hint is linked from a question or observation it can help answer |
 | Second pass | Every exercise returns to the same run, window, and measurement |
 | Completion | Every lesson requires evidence, one calculation fact, uncertainty, and a next check |
-| Traceability | Every run preserves local display time and the UTC run ID |
+| Traceability | Every run preserves local display time and the run ID |
 | Terminology | Every concept has one canonical name and concise definition |
 | Reports | Every report artifact links to the observation it supports |
 | Extensibility | Every new scenario or method uses one lesson template |

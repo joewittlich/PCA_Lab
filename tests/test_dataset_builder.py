@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from sre_pca import dataset_builder, prom
+from sre_pca import dataset_builder, prom, runs
 
 
 def test_job_catalog_covers_all_profiles_and_modules():
@@ -145,6 +145,23 @@ def test_isolated_context_allocates_unique_ports_and_run_ids(tmp_path):
     assert contexts[0].service_environment()["PROM_URL"].endswith(
         str(contexts[0].ports["PROMETHEUS_PORT"])
     )
+    runs_dir = contexts[0].runs_dir
+    manifest = runs.begin_load(
+        "40m",
+        "20",
+        runs_dir,
+        now=runs.parse_time("2026-12-03T02:00:00Z"),
+        run_id=contexts[0].run_label,
+    )
+    assert manifest["run_id"] == contexts[0].run_label
+    assert (runs_dir / f"{contexts[0].run_label}.json").is_file()
+
+def test_isolated_context_ids_remain_unique_across_two_batches(tmp_path):
+    job = dataset_builder.preset_jobs("module-5")[0]
+    first = dataset_builder.make_run_context("batch-a", job, 0, tmp_path, 11000, tmp_path / "reports")
+    second = dataset_builder.make_run_context("batch-b", job, 0, tmp_path, 11000, tmp_path / "reports")
+    assert first.run_label != second.run_label
+    assert first.project != second.project
 
 
 def test_source_prometheus_config_adds_labels_and_remote_write(tmp_path):

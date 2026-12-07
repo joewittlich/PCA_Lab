@@ -57,7 +57,7 @@ Do not reveal a recorded result in this section.
 
 Ask the learner to record:
 
-- UTC run ID
+- run ID
 - Local timestamp
 - Raw measurement
 - Unit
@@ -130,7 +130,7 @@ Before a lesson is complete, verify:
 - The learner can observe a result before reading help.
 - The hint answers the question it appears beside.
 - The second pass uses the same evidence as the first pass.
-- Local time and UTC run IDs are not confused.
+- Local time and run IDs are not confused.
 - Units and metric names match Grafana, the scenario, and reports.
 - The result is an evidence starting point, not a root-cause claim.
 - Commands and report paths work on the documented platform.

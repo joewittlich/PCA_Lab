@@ -93,7 +93,9 @@ A live analysis writes:
 
 Use [Report anatomy](docs/reports/report-anatomy.md) to map these artifacts to a learner question.
 
-Grafana and lesson pages display the local time on the computer running the lab. Run IDs remain UTC IDs, and saved JSON keeps the exact instant.
+Grafana and lesson pages display the local time on the computer running the lab. Ordinary runs use UTC
+IDs. Isolated batch runs use descriptive central run labels. Saved JSON keeps the exact instant and
+run label needed to reopen central data.
 
 ## Recorded and browser-only learning
 
@@ -129,7 +131,7 @@ PowerShell users can substitute `.\scripts\lab.ps1 test`, `test-short`, or `test
 ## Build saved datasets
 
 You do **not** need to run a live scenario for every learner or every lesson. Build a set of run manifests
-and reports once, retain the Prometheus time series, and reuse those UTC run IDs in notebooks, browser
+and reports once, retain the Prometheus time series, and reuse those run IDs in notebooks, browser
 exercises, and facilitation sessions.
 
 Preview a repeatable couple-hours dataset set:
