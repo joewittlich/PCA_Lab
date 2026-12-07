@@ -156,7 +156,6 @@ def test_isolated_context_allocates_unique_ports_and_run_ids(tmp_path):
     assert manifest["run_id"] == contexts[0].run_label
     assert (runs_dir / f"{contexts[0].run_label}.json").is_file()
 
-
 def test_isolated_context_ids_remain_unique_across_two_batches(tmp_path):
     job = dataset_builder.preset_jobs("module-5")[0]
     first = dataset_builder.make_run_context("batch-a", job, 0, tmp_path, 11000, tmp_path / "reports")

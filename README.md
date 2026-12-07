@@ -14,7 +14,7 @@ Choose the shortest path that matches your goal:
 - **Run the first live lesson:** [Live quick start](docs/start/quickstart.md)
 - **Analyze without Docker:** `./scripts/lab.sh synthetic`
 - **Choose from all learning options:** [Documentation home](docs/README.md)
-- **Open a browser lesson site:** [Module 1](docs/modules/01-one-service/index.html), [Module 2](docs/modules/02-dependencies/index.html), [Module 3](docs/modules/03-regimes/index.html), [Module 4](docs/modules/04-morning/index.html)
+- **Open a browser lesson site:** [Module 1](docs/modules/01-one-service/index.html), [Module 2](docs/modules/02-dependencies/index.html), [Module 3](docs/modules/03-regimes/index.html), [Module 4](docs/modules/04-morning/index.html), [Module 5](docs/modules/05-boundaries/index.html)
 - **Open the browser documentation root:** [docs/index.html](docs/index.html)
 - **Understand PCA and reconstruction error:** [PCA for a new SRE](docs/modules/01-one-service/en-US/pca-method.md)
 - **Read a result:** [Report anatomy](docs/reports/report-anatomy.md)
@@ -76,6 +76,7 @@ Default login for Grafana is `admin` / `admin`.
 | [Module 2: dependencies](docs/modules/02-dependencies/README.md) | Where does a dependency failure appear? | [Where it sits](docs/modules/02-dependencies/lesson-1-where-it-sits.md), [Wave and breaker](docs/modules/02-dependencies/lesson-2-wave-and-breaker.md) |
 | [Module 3: regimes](docs/modules/03-regimes/README.md) | Is a healthy operating level or repeated job incident-like? | [Busy day](docs/modules/03-regimes/lesson-1-busy-day.md), [The job](docs/modules/03-regimes/lesson-2-the-job.md) |
 | [Module 4: the morning](docs/modules/04-morning/README.md) | Which pipeline hop explains a user-facing symptom? | [The job](docs/modules/04-morning/lesson-1-the-job.md), [Three hops](docs/modules/04-morning/lesson-2-three-hops.md), [Overlapping morning](docs/modules/04-morning/lesson-3-overlapping-morning.md), [Sort chaos](docs/modules/04-morning/lesson-4-sort-chaos.md) |
+| [Module 5: frozen boundaries](docs/modules/05-boundaries/README.md) | How can two models assign different statuses to the same service reading? | [Saved comparison](docs/modules/05-boundaries/en-US/saved-comparison.html), [Frozen versus refit](docs/modules/05-boundaries/lesson-1-frozen-boundary.md), [Archetypes and diversity](docs/modules/05-boundaries/lesson-2-archetypes-diversity.md), [Traffic profiles](docs/modules/05-boundaries/lesson-3-traffic-profiles.md) |
 
 The live scripts require Docker only for live and scenario exercises. Synthetic and offline tests do not.
 
