@@ -23,13 +23,28 @@ A run manifest contains:
 
 The `latest` file points to the newest usable run.
 
-## UTC run ID
+## Run ID
 
-The run ID is UTC and formatted as:
+Ordinary local runs use a run ID formatted as:
 
 ```text
 20261128T210537Z
 ```
+
+Isolated parallel dataset runs use the same descriptive identifier in both places:
+
+```text
+all-running-20261202-module5-tide-20261203T020713Z-0
+```
+
+That value is:
+
+- The manifest and JSON filename
+- The Prometheus external `run_id` label
+- The central-ledger and report directory key
+
+It combines the batch, job, UTC start stamp, and parallel index. run IDs and isolated labels
+both identify a replayable run; isolated labels make central collection unambiguous.
 
 The run ID answers “which saved run?”
 
@@ -126,21 +141,21 @@ uv run sre-build-datasets --preset module-5 --isolated --parallel 2 \
   --collector-mode remote-write
 ```
 
-The central collector stores a larger dataset, but learners still select a run by its UTC run ID and
+The central collector stores a larger dataset, but learners still select a run by its run ID and
 `run_id` label. The isolated source Prometheus may be removed after the run; the central copy remains.
 
 Parallelism changes calendar time, not experiment duration. Two simultaneous one-hour scenarios
 finish in about one hour, but each still contains one hour of evidence. A batch of five one-hour
 profiles at `--parallel 2` needs roughly three waves plus build and analysis overhead.
 
-For repeat teaching, build once and reuse the saved UTC run IDs. Rerunning every lesson is unnecessary
+For repeat teaching, build once and reuse the saved run IDs. Rerunning every lesson is unnecessary
 unless the scenario code, feature set, or evidence question changed.
 
 ## Trace a result
 
 Start with a local timestamp:
 
-1. Record the UTC run ID.
+1. Record the run ID.
 2. Open `summary.json`.
 3. Confirm `source=prometheus`.
 4. Confirm `baseline_rule`.

@@ -36,7 +36,11 @@ The manifest stores chapter start and end times. It also records the fault or re
 
 ### Run
 
-One load and scenario window identified by a UTC run ID such as `20261128T210537Z`.
+One load and scenario window identified by a run ID.
+
+Ordinary local runs use a UTC ID such as `20261128T210537Z`. An isolated batch run uses the
+same descriptive central label for its manifest and Prometheus `run_id`, for example
+`all-running-20261202-module5-tide-20261203T020713Z-0`.
 
 Grafana and lesson text display local computer time. Saved JSON keeps the exact UTC instant.
 

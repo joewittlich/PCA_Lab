@@ -2,12 +2,14 @@
 
 Use this page to decide which report artifact answers a question.
 
-Keep the UTC run ID, the learner-facing local timestamp, and the raw measurement together. Grafana and lesson pages display local time; saved run IDs and JSON preserve the UTC instant.
+Keep the run ID, the learner-facing local timestamp, and the raw measurement together.
+An ordinary run uses a UTC ID. An isolated batch run uses the descriptive batch-job label stored as
+the Prometheus `run_id` external label. Grafana and lesson pages display local time; saved run IDs and JSON preserve the UTC instant.
 
 ## Start with the evidence chain
 
 1. Choose a local timestamp and raw measurement.
-2. Record the UTC run ID.
+2. Record the run ID. Use the UTC form for an ordinary run or the descriptive batch-job form for an isolated run.
 3. Open `summary.json` to confirm the data window and baseline.
 4. Find the nearest timestamp in `scores.csv`.
 5. Compare the reconstruction error with `recon_error.png`.
@@ -30,7 +32,7 @@ What it shows:
 - `scenario` start and end
 - Fault or regime events
 - Named chapter intervals
-- The UTC run ID
+- The run ID (UTC for ordinary runs, descriptive central label for isolated runs)
 
 Use it for:
 
@@ -178,7 +180,7 @@ Grafana's clock is the local time on the computer running the lab. Its host and 
 Example:
 
 1. In Grafana, identify a local timestamp during `latency`.
-2. Record `lat_p95` in seconds and the UTC run ID.
+2. Record `lat_p95` in seconds and the run ID.
 3. Open `summary.json` and confirm `source=prometheus` and `baseline_rule=manifest`.
 4. Open `scores.csv` near that local timestamp.
 5. Check `recon_error` and `anomaly`.

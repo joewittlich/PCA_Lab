@@ -30,7 +30,7 @@ Every profile has:
 - 60 minutes of recorded work.
 - A fixed pipeline and morning feature sets.
 - A reproducible entropy seed.
-- A UTC run ID and named chapters.
+- A run ID and named chapters.
 - A `morning-user` and `morning` replay path.
 - Frozen-versus-refit PCA and optional archetype views.
 
@@ -44,7 +44,7 @@ Every profile has:
 
 ## 1. Choose one profile
 
-Do not compare profiles until you finish one run and write down its UTC run ID, seed, chapter names,
+Do not compare profiles until you finish one run and write down its run ID, seed, chapter names,
 local timestamp, one raw value, and units.
 
 ### Tide
@@ -123,7 +123,7 @@ Choose one local timestamp after the 10-minute baseline.
 
 Record:
 
-- The UTC run ID and seed.
+- The run ID and seed.
 - The local clock and UTC row.
 - One raw request, latency, queue, disk, or caller-status measurement.
 - The units.

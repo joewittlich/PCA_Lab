@@ -21,7 +21,7 @@ If you are not sure which experience fits, use [Choose an experience](start/choo
 
 Live data is a prerequisite, not a per-learner requirement. The
 [dataset builder](start/quickstart.md#build-a-saved-dataset-batch) can generate one shared set of
-manifests and reports. Learners can reopen the saved UTC run IDs without rerunning each lesson.
+manifests and reports. Learners can reopen the saved run IDs without rerunning each lesson.
 Use sequential mode on a normal laptop, or isolated parallel mode with remote-write or federation
 when the machine has enough CPU, RAM, and available ports.
 

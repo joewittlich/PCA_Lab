@@ -118,7 +118,7 @@ PowerShell: .\scripts\lab.ps1 analyze --source prometheus --run latest</code></p
       </section>
       <section id="second-pass">
         <h2>Second pass: revisit and explain</h2>
-        <p>Return to the same UTC run, local timestamp, and raw measurement. Compare the score with request success or latency.</p>
+        <p>Return to the same run ID, local timestamp, and raw measurement. Ordinary runs use UTC IDs; isolated batch runs use descriptive central run labels.</p>
         <label for="explanation">Your revised explanation, uncertainty, and next check</label>
         <textarea id="explanation" rows="5"></textarea>
         <button type="button" id="save-notes">Save notes as text</button>

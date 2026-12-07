@@ -72,7 +72,7 @@ The default scenario takes about 28 minutes:
 
 Open Grafana while the scenario runs. Record:
 
-- The UTC run ID printed by the scenario
+- The run ID printed by the scenario (UTC for ordinary runs; a batch/job/UTC label for isolated runs)
 - A local timestamp
 - One raw measurement
 - The measurement's unit
@@ -148,7 +148,7 @@ Use `nuke` only when you intentionally want to delete Prometheus and Grafana vol
 
 Use the dataset builder when you want Prometheus and run manifests for several lessons without
 starting each scenario by hand. Generate a dataset once, keep the manifest and Prometheus data,
-then let every learner reuse the saved UTC run IDs. A learner does not need to run k6 for the same
+then let every learner reuse the saved run IDs. A learner does not need to run k6 for the same
 lesson again.
 
 ```bash

@@ -1,5 +1,9 @@
 """Run manifests: one JSON file per load/scenario, so analysis can reopen that window later.
 
+Ordinary runs use a run ID. Isolated dataset-batch runs use a descriptive central
+label such as ``all-running-20261202-module5-tide-20261203T020713Z-0``. The same
+identifier is stored in the manifest and as the Prometheus ``run_id`` external label.
+
 A manifest lives at ``reports/runs/<run_id>.json``. ``lab`` writes the load block when k6
 starts. ``sre-scenario`` fills the scenario block and the event list. ``sre-pca --run latest``
 reads the file and queries that interval instead of "the last N minutes from now".
@@ -75,18 +79,30 @@ def run_id_from(value: datetime) -> str:
     return value.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
+def validate_run_id(run_id: str) -> str:
+    """Validate ordinary UTC IDs and descriptive isolated batch IDs."""
+    value = str(run_id).strip()
+    if not value:
+        raise ValueError("run_id cannot be empty")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", value):
+        raise ValueError("run_id may contain only letters, numbers, dots, underscores, and hyphens")
+    return value
+
+
 def manifest_path(run_id: str, root: Path) -> Path:
     return root / f"{run_id}.json"
 
 
-def new_manifest(now: datetime) -> dict:
-    return {"run_id": run_id_from(now), "events": []}
+def new_manifest(now: datetime, run_id: str | None = None) -> dict:
+    value = validate_run_id(run_id) if run_id is not None else run_id_from(now)
+    return {"run_id": value, "events": []}
 
 
 def read_manifest(path: Path) -> dict:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not data.get("run_id"):
         raise ValueError(f"not a run manifest: {path}")
+    data["run_id"] = validate_run_id(data["run_id"])
     return data
 
 
@@ -133,7 +149,13 @@ def _load_is_active(load: dict | None, now: datetime) -> bool:
     return parse_time(load["end"]) > now
 
 
-def begin_load(duration: str, rps: str | int, root: Path, now: datetime | None = None) -> dict:
+def begin_load(
+    duration: str,
+    rps: str | int,
+    root: Path,
+    now: datetime | None = None,
+    run_id: str | None = None,
+) -> dict:
     """Record the start of k6. Reuse the latest run when a scenario is already in progress and has no load."""
     now = now or utcnow()
     load = {
@@ -144,11 +166,14 @@ def begin_load(duration: str, rps: str | int, root: Path, now: datetime | None =
     }
     existing = _try_latest(root)
     scenario = (existing or {}).get("scenario") or {}
-    if existing and scenario.get("start") and not scenario.get("end") and not existing.get("load"):
+    if run_id is not None:
+        manifest = new_manifest(now, run_id)
+        manifest["load"] = load
+    elif existing and scenario.get("start") and not scenario.get("end") and not existing.get("load"):
         existing["load"] = load
         manifest = existing
     else:
-        manifest = new_manifest(now)
+        manifest = new_manifest(now, run_id)
         manifest["load"] = load
     write_manifest(manifest, root, make_latest=True)
     (root / "active-load").write_text(manifest["run_id"] + "\n", encoding="utf-8")
@@ -286,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     start = sub.add_parser("load-start", help="record the start of a k6 load")
     start.add_argument("--duration", required=True)
     start.add_argument("--rps", required=True)
+    start.add_argument("--run-id", default=None, help="explicit run ID; isolated batches use the central run label")
 
     stop = sub.add_parser("load-end", help="record the actual end of the active k6 load")
     stop.add_argument("--run-id", default=None)
@@ -293,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = Path(args.runs_dir)
     if args.cmd == "load-start":
-        manifest = begin_load(args.duration, args.rps, root)
+        manifest = begin_load(args.duration, args.rps, root, run_id=args.run_id)
         print(f"[sre_pca] load run {manifest['run_id']} -> {root / (manifest['run_id'] + '.json')}")
         return 0
     run_id = finish_load(root, args.run_id)

@@ -120,7 +120,7 @@ def test_module1_learner_walkthrough_is_complete():
     assert "## 3. Choose help only for the question" in walkthrough
     assert "## 4. Second pass: revisit" in walkthrough
     assert "## 5. Verify the explanation" in walkthrough
-    assert "UTC run ID" in walkthrough
+    assert "run ID" in walkthrough
     assert "local timestamp" in walkthrough
     assert "raw measurement" in walkthrough
     assert "User impact check" in walkthrough
@@ -640,3 +640,8 @@ def test_module5_boundary_lessons_and_report_contract_exist():
     assert "Parallelism changes calendar time" in (
         ROOT / "docs" / "technology-stack" / "run-and-report-lifecycle.md"
     ).read_text(encoding="utf-8")
+    lifecycle = (
+        ROOT / "docs" / "technology-stack" / "run-and-report-lifecycle.md"
+    ).read_text(encoding="utf-8")
+    assert "Ordinary local runs use a run ID" in lifecycle
+    assert "Isolated parallel dataset runs use the same descriptive" in lifecycle

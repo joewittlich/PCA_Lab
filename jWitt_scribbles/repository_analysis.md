@@ -43,7 +43,7 @@ The application is deliberately rich enough to expose several distinct failure s
 - [core.py](/repos/PCA_Lab/src/sre_pca/core.py): preprocessing, baseline selection, PCA fitting, reconstruction error, inverse projection, and chapter reporting.
 - [prom.py](/repos/PCA_Lab/src/sre_pca/prom.py): PromQL definitions and Prometheus range queries.
 - [cli.py](/repos/PCA_Lab/src/sre_pca/cli.py): end-to-end command-line analysis and report generation.
-- [runs.py](/repos/PCA_Lab/src/sre_pca/runs.py): UTC run IDs, local-time display, load/scenario manifests, and replayable analysis windows.
+- [runs.py](/repos/PCA_Lab/src/sre_pca/runs.py): run IDs, local-time display, load/scenario manifests, and replayable analysis windows.
 - [scenario.py](/repos/PCA_Lab/src/sre_pca/scenario.py): timed fault profiles and named chapters.
 - [synthetic.py](/repos/PCA_Lab/src/sre_pca/synthetic.py): deterministic offline metrics.
 - [benchmark.py](/repos/PCA_Lab/src/sre_pca/benchmark.py): demonstrates why PCA can detect relationship faults missed by per-metric bounds.
@@ -67,7 +67,7 @@ The application is deliberately rich enough to expose several distinct failure s
 
 2. **Reproducible experiment windows**
 
-   Run manifests connect load and scenario events to exact UTC run IDs, while preserving local timestamps for learner-facing views.
+   Run manifests connect load and scenario events to exact run IDs, while preserving local timestamps for learner-facing views.
 
 3. **Good separation of concerns**
 

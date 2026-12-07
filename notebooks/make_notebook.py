@@ -15,7 +15,7 @@ Use request success and request time to check what users experience.
 and [Module 1 Markdown lesson 1](../docs/modules/01-one-service/lesson-1-single-faults.md).
 
 **Learner question:** What changed in the service readings, and what evidence supports an explanation?
-Keep a UTC run ID, a local timestamp, one raw measurement, and its units while you score the run.
+Keep a run ID, a local timestamp, one raw measurement, and its units while you score the run.
 
 The notebook aligns and cleans the measurements, optionally removes seasonality, then selects the
 baseline and fits the feature scales and principal components on that baseline. Read

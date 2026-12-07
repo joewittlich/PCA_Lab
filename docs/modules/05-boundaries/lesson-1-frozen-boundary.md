@@ -26,7 +26,7 @@ Use [setup](../../start/live-prerequisites.md), [PCA method](../01-one-service/e
 - A replayable run or the synthetic source.
 - One explicit historical baseline for the frozen fit.
 - The bulk refit is a separate model. It is not a mutation of the frozen model.
-- Keep the UTC run ID if the source is live.
+- Keep the run ID if the source is live.
 
 ## What you will observe
 
