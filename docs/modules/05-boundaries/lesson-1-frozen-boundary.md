@@ -9,6 +9,8 @@
 
 What is different between keeping an old PCA convention fixed and allowing a later bulk of traffic to rebuild the convention?
 
+Open the [five-minute saved comparison](en-US/saved-comparison.html) to practice both passes before you generate a report. You only need a browser.
+
 ## Run card
 
 | Setting | Value |
