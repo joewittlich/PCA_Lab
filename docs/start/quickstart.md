@@ -206,6 +206,10 @@ The ledger records each run ID, manifest path, report directories, status, and e
 stops the load after each scenario and switches Compose stacks as jobs require. It does not delete
 Prometheus or Grafana volumes.
 
+If a job fails, the batch status is `partial` when the remaining jobs are allowed to continue.
+With `--stop-on-error`, the status is `error`; already-running parallel jobs may finish before the
+batch exits. For an isolated batch, resume retries jobs that are not done.
+
 ## Parallel isolated datasets with a central collector
 
 When one sequential run is too slow, use one isolated Compose project per job so services, faults,
