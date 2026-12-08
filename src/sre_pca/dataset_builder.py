@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -953,14 +953,11 @@ def run_job_isolated(
     args: argparse.Namespace,
     ledger_lock: threading.Lock,
 ) -> None:
-    job = JOBS[entry.name]
-    job = DatasetJob(**{
-        **asdict(job),
-        "duration_scale": args.duration_scale,
-        "step": args.step,
-    })
+    job = replace(JOBS[entry.name], duration_scale=args.duration_scale, step=args.step)
     entry.status = "running"
     entry.started_at = utc_now()
+    entry.finished_at = None
+    entry.error = None
     entry.project = context.project
     entry.run_label = context.run_label
     entry.prometheus_port = context.ports["PROMETHEUS_PORT"]
@@ -1029,14 +1026,16 @@ def run_parallel_batch(
     ]
     pending = [(entry, context) for entry, context in zip(ledger.jobs, contexts) if entry.status != "done"]
     ledger_lock = threading.Lock()
-    if args.collector_mode != "none":
-        start_central_collector(
-            root,
-            batch_ledger.parent / ledger.batch_id / "central-prometheus",
-            contexts,
-            args,
-        )
+    collector_started = False
     try:
+        if args.collector_mode != "none":
+            start_central_collector(
+                root,
+                batch_ledger.parent / ledger.batch_id / "central-prometheus",
+                contexts,
+                args,
+            )
+            collector_started = True
         with ThreadPoolExecutor(max_workers=args.parallel) as pool:
             futures = {
                 pool.submit(
@@ -1059,12 +1058,20 @@ def run_parallel_batch(
                         for other in futures:
                             other.cancel()
                         raise
+        ledger.status = "done" if all(entry.status == "done" for entry in ledger.jobs) else "partial"
+    except Exception:
+        ledger.status = "error"
+        raise
     finally:
-        if not args.keep_stack and args.collector_mode != "none":
-            stop_central_collector(root)
+        try:
+            if not args.keep_stack and collector_started:
+                stop_central_collector(root)
+        except Exception:
+            ledger.status = "error"
+            raise
+        finally:
+            write_ledger(batch_ledger, ledger)
 
-    ledger.status = "done" if all(entry.status == "done" for entry in ledger.jobs) else "partial"
-    write_ledger(batch_ledger, ledger)
     return 0 if ledger.status == "done" else 1
 
 
@@ -1134,19 +1141,19 @@ def main(argv: list[str] | None = None) -> int:
             job = JOBS[job_entry.name]
             if job_entry.status == "done":
                 continue
-            job = DatasetJob(
-                **{
-                    **asdict(job),
-                    "duration_scale": (
-                        args.duration_scale
-                        if job.profile not in {"default", "long", "dependencies", "dependencies-long"}
-                        else job.duration_scale
-                    ),
-                    "step": args.step,
-                },
+            job = replace(
+                job,
+                duration_scale=(
+                    args.duration_scale
+                    if job.profile not in {"default", "long", "dependencies", "dependencies-long"}
+                    else job.duration_scale
+                ),
+                step=args.step,
             )
             job_entry.status = "running"
             job_entry.started_at = utc_now()
+            job_entry.finished_at = None
+            job_entry.error = None
             write_ledger(batch_ledger, ledger)
 
             try:

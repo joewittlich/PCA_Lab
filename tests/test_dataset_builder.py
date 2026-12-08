@@ -132,6 +132,97 @@ def test_dry_run_covers_couple_hours_and_exits_zero(capsys):
     assert "Estimated scenario time:" in captured
 
 
+@pytest.mark.parametrize("isolated", [False, True])
+def test_batch_runs_analysis_with_job_specs(tmp_path, monkeypatch, isolated):
+    commands = []
+    monkeypatch.setattr(dataset_builder, "stack_up", lambda *args: None)
+    monkeypatch.setattr(dataset_builder, "stack_down", lambda *args: None)
+    monkeypatch.setattr(dataset_builder, "wait_for_prometheus", lambda *args, **kwargs: None)
+    monkeypatch.setattr(dataset_builder, "start_load", lambda *args: None)
+    monkeypatch.setattr(dataset_builder, "stop_load", lambda *args: None)
+    monkeypatch.setattr(dataset_builder, "run_scenario", lambda *args, **kwargs: None)
+    monkeypatch.setattr(dataset_builder, "write_source_config", lambda *args: None)
+    monkeypatch.setattr(dataset_builder.time, "sleep", lambda _: None)
+    monkeypatch.setattr(dataset_builder, "run_command", lambda command, **kwargs: commands.append(command))
+
+    def begin_load(_root, job, rps, context):
+        context.runs_dir.mkdir(parents=True, exist_ok=True)
+        return runs.begin_load(job.load_duration, rps, context.runs_dir, run_id=context.run_label)
+
+    monkeypatch.setattr(dataset_builder, "begin_load", begin_load)
+    monkeypatch.setattr(
+        dataset_builder,
+        "resolve_latest_run",
+        lambda _root, runs_dir=None: runs.resolve_run("latest", runs_dir) if runs_dir else {"run_id": "test-run"},
+    )
+    initial_args = argparse.Namespace(stop_on_error=False, duration_scale=0.25, rps=20)
+    ledger = dataset_builder.new_ledger(
+        "test-batch", "module-5", dataset_builder.preset_jobs("module-5", "module5-saturation"), initial_args
+    )
+    ledger.jobs[0].status = "error"
+    ledger.jobs[0].error = "AttributeError: previous failure"
+    ledger.jobs[0].finished_at = "2026-12-07T22:27:14+00:00"
+    path = tmp_path / "test-batch.json"
+    dataset_builder.write_ledger(path, ledger)
+    args = [
+        "--resume", str(path), "--skip-preflight", "--warmup", "0",
+    ]
+    if isolated:
+        args.append("--isolated")
+    assert dataset_builder.main(args) == 0
+    ledger = dataset_builder.load_ledger(path)
+    assert ledger.status == "done"
+    assert ledger.jobs[0].status == "done"
+    assert ledger.jobs[0].error is None
+    assert len(ledger.jobs[0].report_dirs) == 2
+    analyses = [command for command in commands if "sre_pca.cli" in command]
+    assert len(analyses) == 2
+    assert [command[command.index("--features") + 1] for command in analyses] == ["morning-user", "morning"]
+    assert all("--compare-refit" in command for command in analyses)
+
+
+def test_parallel_stop_on_error_finalizes_ledger(tmp_path, monkeypatch):
+    args = argparse.Namespace(
+        stop_on_error=True, duration_scale=1.0, rps=20, parallel=1,
+        collector_mode="none", base_port=11000, keep_stack=False,
+    )
+    jobs = dataset_builder.preset_jobs("smoke")
+    ledger = dataset_builder.new_ledger("failed-batch", "smoke", jobs, args)
+    path = tmp_path / "failed-batch.json"
+
+    def fail_job(_root, _ledger, _path, entry, _context, _args, _lock):
+        entry.status = "error"
+        entry.error = "RuntimeError: simulated failure"
+        raise RuntimeError("simulated failure")
+
+    monkeypatch.setattr(dataset_builder, "run_job_isolated", fail_job)
+    with pytest.raises(RuntimeError, match="simulated failure"):
+        dataset_builder.run_parallel_batch(tmp_path, path, ledger, jobs, args)
+    saved = dataset_builder.load_ledger(path)
+    assert saved.status == "error"
+    assert saved.jobs[0].error == "RuntimeError: simulated failure"
+
+
+def test_parallel_collector_start_failure_finalizes_ledger(tmp_path, monkeypatch):
+    args = argparse.Namespace(
+        stop_on_error=True, duration_scale=1.0, rps=20, parallel=1,
+        collector_mode="remote-write", base_port=11000, keep_stack=False,
+    )
+    jobs = dataset_builder.preset_jobs("smoke")
+    ledger = dataset_builder.new_ledger("failed-batch", "smoke", jobs, args)
+    path = tmp_path / "failed-batch.json"
+
+    def fail_start(*_args):
+        raise RuntimeError("collector failed")
+
+    monkeypatch.setattr(dataset_builder, "start_central_collector", fail_start)
+    with pytest.raises(RuntimeError, match="collector failed"):
+        dataset_builder.run_parallel_batch(tmp_path, path, ledger, jobs, args)
+    saved = dataset_builder.load_ledger(path)
+    assert saved.status == "error"
+    assert saved.jobs[0].status == "pending"
+
+
 def test_isolated_context_allocates_unique_ports_and_run_ids(tmp_path):
     jobs = dataset_builder.preset_jobs("module-5")[:2]
     contexts = [
