@@ -1,11 +1,13 @@
 """The morning-chaos profile arms once and does not paint a fault rectangle."""
 
+import threading
+import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-from sre_pca import fault, scenario
+from sre_pca import fault, runs, scenario
 
 T0 = datetime(2026, 11, 27, 19, 0, tzinfo=timezone.utc)
 
@@ -113,6 +115,61 @@ def test_arm_entropy_disarms_all_nine_and_raises_runtime_error(monkeypatch):
     assert [on for _base, path, on in calls if path == "/fault/entropy" and on == "false"] == ["false"] * 9
 
 
+def test_reset_morning_attempts_all_services_concurrently(monkeypatch):
+    bases = ["available", "unavailable", "also-available"]
+    barrier = threading.Barrier(len(bases), timeout=5)
+    calls = []
+    monkeypatch.setattr(fault, "entropy_bases", lambda: bases)
+
+    def call_at(base, path, timeout):
+        calls.append((base, path, timeout))
+        barrier.wait()
+        if base == "unavailable":
+            raise SystemExit("not reachable") from urllib.error.URLError(ConnectionRefusedError())
+        return {}
+
+    monkeypatch.setattr(fault, "call_at", call_at)
+    fault._reset_morning()
+    assert sorted(calls) == sorted((base, "/fault/reset", 1.0) for base in bases)
+
+
+def test_reset_morning_reports_http_errors_after_attempting_all_services(monkeypatch):
+    bases = ["broken", "available"]
+    barrier = threading.Barrier(len(bases), timeout=5)
+    calls = []
+    monkeypatch.setattr(fault, "entropy_bases", lambda: bases)
+
+    def call_at(base, path, timeout):
+        calls.append(base)
+        barrier.wait()
+        if base == "broken":
+            error = urllib.error.HTTPError(base, 500, "server error", {}, None)
+            raise SystemExit("reset failed") from error
+        return {}
+
+    monkeypatch.setattr(fault, "call_at", call_at)
+    with pytest.raises(SystemExit, match="reset failed"):
+        fault._reset_morning()
+    assert sorted(calls) == sorted(bases)
+
+
+@pytest.mark.parametrize("error", [SystemExit("unexpected exit"), ValueError("invalid response")])
+def test_reset_morning_propagates_unexpected_errors(monkeypatch, error):
+    monkeypatch.setattr(fault, "entropy_bases", lambda: ["service"])
+
+    def call_at(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(fault, "call_at", call_at)
+    with pytest.raises(type(error), match=str(error)):
+        fault._reset_morning()
+
+
+def test_reset_morning_accepts_no_optional_services(monkeypatch):
+    monkeypatch.setattr(fault, "entropy_bases", lambda: [])
+    fault._reset_morning()
+
+
 def test_all_module5_variant_chapters_use_a_60_minute_timeline():
     profiles = (
         (scenario.morning_tide_chapters, ["baseline", "tide-rise", "tide-peak", "tide-fall", "tide-recovery"]),
@@ -140,6 +197,19 @@ def test_named_profile_duration_scale_is_applied():
         "tide-fall",
         "tide-recovery",
     ]
+    spike = scenario._scaled_chapters(scenario.morning_spike_chapters(), 0.25)
+    assert spike[2].pulses == (("poison", "0.03", 0.5, 2.0),)
+
+
+def test_scheduled_scenario_waits_for_profile_start(tmp_path, monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(scenario.time, "time", lambda: 100.0)
+    monkeypatch.setattr(scenario.time, "sleep", sleeps.append)
+    monkeypatch.setattr(scenario, "run_scenario", lambda **kwargs: {"run_id": "scheduled"})
+    assert scenario.main(["--start-at-ms", "102000", "--runs-dir", str(tmp_path)]) == 0
+    assert sleeps == [2.0]
+    with pytest.raises(SystemExit, match="scheduled scenario start was missed"):
+        scenario.main(["--start-at-ms", "98000", "--runs-dir", str(tmp_path)])
 
 
 def test_module5_variant_runs_keep_entropy_armed_through_the_experimental_chapters(tmp_path, monkeypatch):
@@ -186,11 +256,87 @@ def test_module5_variant_runs_keep_entropy_armed_through_the_experimental_chapte
     assert ("pipeline", "off") in calls
     armed_index = events.index("entropy seed=000000000000007b armed")
     pipeline_index = events.index("regime pipeline=on hold")
-    assert armed_index < pipeline_index
+    assert pipeline_index < events.index("baseline start") < armed_index
     assert any(kind == "disk" and value is not None for kind, value in calls)
     assert any(kind == "deadlock" and value is not None for kind, value in calls)
     assert any(event == "entropy seed=000000000000007b armed" for event in events)
     assert any(event.startswith("regime traffic-profile=morning-saturation") for event in events)
+
+
+@pytest.mark.parametrize("profile", [
+    "morning-tide", "morning-spike", "morning-mix-shift",
+    "morning-saturation", "morning-error-storm",
+])
+def test_module5_baseline_runs_with_the_pipeline_enabled(profile, tmp_path, monkeypatch):
+    monkeypatch.setattr(fault, "disarm_entropy", lambda: None)
+    now, advance = _clock(T0)
+    pipeline = False
+    baseline_states = []
+
+    def set_fault(kind, value=None):
+        nonlocal pipeline
+        if kind == "pipeline":
+            pipeline = value == "on"
+        return {}
+
+    def sleep(minutes, label):
+        if label == "baseline":
+            baseline_states.append(pipeline)
+        advance(minutes, label)
+
+    manifest = scenario.run_scenario(
+        baseline_min=10, fault_min=3, gap_min=3, runs_dir=tmp_path,
+        sleep=sleep, now=now, set_fault=set_fault, profile=profile,
+        entropy_seed=1, arm_entropy=lambda _seed: None, collect=lambda *_args: None,
+    )
+    assert baseline_states == [True]
+    assert manifest["chapters"][0]["regimes"] == {"pipeline": "on"}
+    assert not pipeline
+
+
+def test_module5_baseline_failure_turns_pipeline_off(tmp_path, monkeypatch):
+    monkeypatch.setattr(fault, "disarm_entropy", lambda: None)
+    calls = []
+
+    def set_fault(kind, value=None):
+        calls.append((kind, value))
+        return {}
+
+    def fail(_minutes, _label):
+        raise RuntimeError("baseline failed")
+
+    with pytest.raises(RuntimeError, match="baseline failed"):
+        scenario.run_scenario(
+            baseline_min=10, fault_min=3, gap_min=3, runs_dir=tmp_path,
+            sleep=fail, now=lambda: T0, set_fault=set_fault, profile="morning-tide",
+            entropy_seed=1, arm_entropy=lambda _seed: None, collect=lambda *_args: None,
+        )
+    assert ("pipeline", "on") in calls
+    assert calls[-1] == ("pipeline", "off")
+    assert runs.resolve_run("latest", tmp_path)["scenario"]["status"] == "error"
+
+
+def test_module5_baseline_failure_still_stops_pipeline_if_fault_cleanup_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(fault, "disarm_entropy", lambda: None)
+    calls = []
+
+    def set_fault(kind, value=None):
+        calls.append((kind, value))
+        if kind == "worker_ack":
+            raise RuntimeError("fault cleanup failed")
+        return {}
+
+    def fail(_minutes, _label):
+        raise RuntimeError("baseline failed")
+
+    with pytest.raises(RuntimeError, match="fault cleanup failed"):
+        scenario.run_scenario(
+            baseline_min=10, fault_min=3, gap_min=3, runs_dir=tmp_path,
+            sleep=fail, now=lambda: T0, set_fault=set_fault, profile="morning-tide",
+            entropy_seed=1, arm_entropy=lambda _seed: None, collect=lambda *_args: None,
+        )
+    assert calls[-1] == ("pipeline", "off")
+    assert runs.resolve_run("latest", tmp_path)["scenario"]["status"] == "error"
 
 
 def test_run_scenario_dispatches_all_module5_profiles(monkeypatch, tmp_path):

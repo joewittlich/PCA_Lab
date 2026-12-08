@@ -127,6 +127,10 @@ class Session:
     def fires(self, stream: str, n: int) -> bool:
         return fires(self.seed, stream, n)
 
+    def explicit_draw(self, stream: str, n: int) -> float:
+        """Independent deterministic draw for an explicitly configured fault."""
+        return (mix(self.seed, STREAMS[stream] + 1000, n) >> 11) / (1 << 53)
+
     def disk_fraction(self, stream: str, n: int) -> float:
         return disk_fraction(self.seed, stream, n)
 

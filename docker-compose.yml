@@ -102,6 +102,8 @@ services:
       LOAD_DURATION: "${LOAD_DURATION:-10m}"
       LOAD_RPS: "${LOAD_RPS:-20}"
       LOAD_WAVE_PERIOD_S: "${LOAD_WAVE_PERIOD_S:-300}"
+      LOAD_PROFILE_START_MS: "${LOAD_PROFILE_START_MS:-}"
+      LOAD_PROFILE_SCALE: "${LOAD_PROFILE_SCALE:-1}"
     volumes:
       - ./load:/scripts:ro
     depends_on:

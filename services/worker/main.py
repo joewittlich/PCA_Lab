@@ -103,15 +103,15 @@ def _loop() -> None:
 
 def _once() -> None:
     session = _session
+    with state_lock:
+        pulling = ack_on
     if session is not None:
         n = session.take("pull_skip")
-        if session.fires("pull_skip", n):
+        if not pulling or session.fires("pull_skip", n):
             _note_worker("skips")
             time.sleep(0.05)
             return
     else:
-        with state_lock:
-            pulling = ack_on
         if not pulling:
             time.sleep(0.05)
             return
@@ -120,15 +120,15 @@ def _once() -> None:
     if not message:
         time.sleep(0.05)
         return
+    with state_lock:
+        rate = poison_rate
     if session is not None:
         n = session.take("poison")
-        if session.fires("poison", n):
+        if session.fires("poison", n) or session.explicit_draw("poison", n) < rate:
             _note_worker("poison_nack")
             _settle("/nack", message["id"])
             return
     else:
-        with state_lock:
-            rate = poison_rate
         if rate > 0 and random.random() < rate:
             _settle("/nack", message["id"])
             return

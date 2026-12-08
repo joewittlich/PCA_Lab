@@ -110,7 +110,14 @@ def _scaled_chapters(chapters: list[Chapter], scale: float) -> list[Chapter]:
         raise ValueError("duration_scale must be greater than 0")
     if scale == 1:
         return chapters
-    return [replace(chapter, minutes=chapter.minutes * scale) for chapter in chapters]
+    return [
+        replace(
+            chapter,
+            minutes=chapter.minutes * scale,
+            pulses=tuple((kind, value, start * scale, end * scale) for kind, value, start, end in chapter.pulses),
+        )
+        for chapter in chapters
+    ]
 
 
 def long_chapters() -> list[Chapter]:
@@ -336,7 +343,7 @@ def morning_error_storm_chapters() -> list[Chapter]:
             "fault",
             regimes=PIPELINE,
             regime_hold=True,
-            faults=(("files_errors", "1"), ("files_throttle", "0.20")),
+            faults=(("files_errors", "0.60"), ("files_throttle", "0.50")),
         ),
         Chapter(
             "store-storm",
@@ -1116,6 +1123,8 @@ def _run_chaos_variant(
     finisher = None
     baseline = chapters[0]
     try:
+        set_fault("pipeline", "on")
+        log("regime pipeline=on hold")
         _start_chapter(manifest, baseline, runs_dir, now())
         log("chapter baseline start")
         log("baseline start")
@@ -1131,8 +1140,6 @@ def _run_chaos_variant(
         manifest["entropy"]["armed_at"] = runs.iso(now())
         runs.write_manifest(manifest, runs_dir, make_latest=False)
         log(f"entropy seed={seed_hex} armed")
-        set_fault("pipeline", "on")
-        log("regime pipeline=on hold")
 
         if collect is None:
             finisher = _start_chaos_collector(bins_path)
@@ -1162,14 +1169,21 @@ def _run_chaos_variant(
         set_fault("pipeline", "off")
         log("regime pipeline=off")
         log("scenario done")
-    except KeyboardInterrupt:
-        if finisher is not None:
-            finisher()
-        fault.disarm_entropy()
-        _reset_variant_faults(set_fault)
-        set_fault("pipeline", "off")
-        _end_chapter(manifest, runs_dir, now())
-        log("interrupted - entropy and pipeline reset")
+    except BaseException as exc:
+        try:
+            try:
+                if finisher is not None:
+                    finisher()
+                fault.disarm_entropy()
+                _reset_variant_faults(set_fault)
+            finally:
+                set_fault("pipeline", "off")
+        finally:
+            _end_chapter(manifest, runs_dir, now())
+            if isinstance(exc, KeyboardInterrupt):
+                log("interrupted - entropy and pipeline cleanup attempted")
+            else:
+                log("failed - entropy and pipeline cleanup attempted")
         raise
     return manifest
 
@@ -1339,7 +1353,14 @@ def main(argv: list[str] | None = None) -> int:
         help="scale named chapter durations for batch or accelerated runs",
     )
     p.add_argument("--runs-dir", default=str(runs.RUNS_DIR))
+    p.add_argument("--start-at-ms", type=int, default=None, help=argparse.SUPPRESS)
     a = p.parse_args(argv)
+    if a.start_at_ms is not None:
+        remaining = a.start_at_ms / 1000 - time.time()
+        if remaining < -1:
+            raise SystemExit("scheduled scenario start was missed; retry the run")
+        if remaining > 0:
+            time.sleep(remaining)
     if a.profile != "default" and (a.baseline_min != 10 or a.fault_min != 3 or a.gap_min != 3):
         print(
             f"[sre-scenario] --profile {a.profile} uses its own timeline. "

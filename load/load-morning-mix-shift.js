@@ -2,6 +2,7 @@
 // Set LOAD_SCRIPT=/scripts/load-morning-mix-shift.js for this run.
 import http from 'k6/http';
 import { check } from 'k6';
+import { profileSeconds } from './profile-clock.js';
 
 const CATALOG = __ENV.CATALOG_URL || 'http://catalog:8000';
 const CHECKOUT = __ENV.CHECKOUT_URL || 'http://checkout:8000';
@@ -23,8 +24,6 @@ export const options = {
   summaryTrendStats: ['avg', 'p(50)', 'p(95)', 'p(99)', 'max'],
 };
 
-const start = Date.now();
-
 function probabilities(elapsedMinutes) {
   if (elapsedMinutes < 22) return [0.55, 0.30, 0.15];
   if (elapsedMinutes < 34) return [0.25, 0.65, 0.10];
@@ -33,7 +32,7 @@ function probabilities(elapsedMinutes) {
 }
 
 export default function () {
-  const elapsedMinutes = (Date.now() - start) / 60000;
+  const elapsedMinutes = profileSeconds() / 60;
   const [catalog, latest, checkout] = probabilities(elapsedMinutes);
   const roll = Math.random();
   const opts = { timeout: '10s' };

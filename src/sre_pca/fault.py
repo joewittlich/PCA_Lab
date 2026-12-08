@@ -38,6 +38,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 APP_URL = os.getenv("APP_URL", "http://localhost:8000")
 
@@ -180,12 +181,20 @@ def describe_fault(kind: str, value: str | None = None) -> tuple[str, str, dict]
 
 
 def _reset_morning() -> None:
-    """Clear morning faults when those services are up. A closed port does not fail the demo app."""
-    for base in entropy_bases():
+    """Clear available morning services without serially waiting for absent ones."""
+    def reset(base: str) -> None:
         try:
             call_at(base, "/fault/reset", timeout=1.0)
-        except SystemExit:
-            pass
+        except SystemExit as exc:
+            if isinstance(exc.__cause__, urllib.error.HTTPError) or not isinstance(
+                exc.__cause__, (urllib.error.URLError, TimeoutError, OSError)
+            ):
+                raise
+
+    bases = entropy_bases()
+    if bases:
+        with ThreadPoolExecutor(max_workers=len(bases)) as pool:
+            list(pool.map(reset, bases))
 
 
 def arm_entropy(seed: int) -> None:

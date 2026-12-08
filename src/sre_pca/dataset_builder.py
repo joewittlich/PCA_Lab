@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -45,6 +47,7 @@ class DatasetJob:
     step: str = "15s"
     analyses: tuple[AnalysisSpec, ...] = ()
     entropy: bool = False
+    archetype_train_chapters: str | None = None
 
 
 @dataclass(frozen=True)
@@ -156,7 +159,7 @@ JOBS: dict[str, DatasetJob] = {
         profile="day-batch",
         load_script="/scripts/load-day.js",
         load_duration="150m",
-        analyses=(_analysis("app", "--train-chapters", "batch-1,batch-2")),
+        analyses=(_analysis("app", "--train-chapters", "batch-1,batch-2"),),
     ),
     "module4-job": DatasetJob(
         name="module4-job",
@@ -221,6 +224,7 @@ for name, profile, load_script in VARIANT_SPECS:
             _analysis("morning", "--train-chapters", "baseline", "--compare-refit"),
         ),
         entropy=True,
+        archetype_train_chapters="baseline",
     )
 
 
@@ -275,12 +279,13 @@ def make_run_context(
     root: Path,
     base_port: int,
     reports_dir: Path,
+    runs_root: Path | None = None,
 ) -> RunContext:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     slug = f"{batch_id}-{job.name}-{stamp}-{index}".replace("_", "-").lower()
     base = base_port + index * 100
     ports = {name: base + offset for offset, name in enumerate(PORT_NAMES)}
-    runs_dir = reports_dir / batch_id / job.name / "runs"
+    runs_dir = (runs_root or reports_dir) / batch_id / job.name / "runs"
     config_dir = reports_dir / batch_id / job.name / "prometheus"
     return RunContext(
         project=slug,
@@ -353,6 +358,7 @@ def central_prometheus_config(
         for context in contexts:
             lines += [
                 f"  - job_name: federate-{context.run_label}",
+                "    honor_labels: true",
                 '    metrics_path: "/federate"',
                 "    params:",
                 '      "match[]": [\'{__name__=~".+"}\']',
@@ -393,9 +399,15 @@ class BatchLedger:
     rps: int | None
     parallel: int = 1
     collector_mode: str = "none"
+    collector_project: str | None = None
     central_url: str | None = None
     central_port: int = 9099
     base_port: int = 11000
+    isolated: bool | None = None
+    runs_dir: str | None = None
+    prom_url: str | None = None
+    step: str | None = None
+    error: str | None = None
     jobs: list[BatchJobEntry] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -412,6 +424,8 @@ def split_profiles(value: str | None) -> list[str]:
     names = []
     for item in value.replace(",", " ").split():
         if item in JOBS:
+            if item in names:
+                raise ValueError(f"duplicate dataset job {item!r}")
             names.append(item)
         else:
             raise ValueError(f"unknown dataset job {item!r}; choose: {', '.join(JOBS)}")
@@ -473,6 +487,7 @@ def run_command(
 
 
 def preflight(root: Path, prom_url: str = "http://localhost:9090") -> list[str]:
+    del prom_url
     problems = []
     if shutil.which("docker") is None:
         problems.append("docker executable not found")
@@ -485,15 +500,6 @@ def preflight(root: Path, prom_url: str = "http://localhost:9090") -> list[str]:
         problems.append("Docker engine is not running")
     if shutil.which("uv") is None and not (root / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")).is_file():
         problems.append("uv or a .venv Python interpreter not found")
-    if problems:
-        return problems
-
-    try:
-        response = requests.get(f"{prom_url.rstrip('/')}/-/ready", timeout=3)
-        if response.status_code != 200:
-            problems.append(f"Prometheus not ready at {prom_url}")
-    except requests.RequestException as exc:
-        problems.append(f"Prometheus not reachable at {prom_url}: {exc}")
     return problems
 
 
@@ -513,8 +519,13 @@ def stack_down(root: Path, stack: str, context: RunContext | None = None) -> Non
     )
 
 
-def begin_load(root: Path, job: DatasetJob, rps: int, context: RunContext | None = None) -> dict:
-    runs_dir = context.runs_dir if context else runs.RUNS_DIR
+def begin_load(
+    root: Path, job: DatasetJob, rps: int, context: RunContext | None = None,
+    runs_dir: Path | None = None,
+) -> dict:
+    runs_dir = context.runs_dir if context else (runs_dir or runs.RUNS_DIR)
+    if not runs_dir.is_absolute():
+        runs_dir = root / runs_dir
     env = context.service_environment() if context else None
     command = [
             sys.executable,
@@ -538,11 +549,17 @@ def begin_load(root: Path, job: DatasetJob, rps: int, context: RunContext | None
     return runs.resolve_run("latest", runs_dir)
 
 
-def start_load(root: Path, job: DatasetJob, rps: int, context: RunContext | None = None) -> None:
+def start_load(
+    root: Path, job: DatasetJob, rps: int, context: RunContext | None = None,
+    start_at_ms: int | None = None,
+) -> None:
     env = context.environment() if context else dict(os.environ)
     env["LOAD_DURATION"] = job.load_duration
     env["LOAD_RPS"] = str(rps)
     env["LOAD_SCRIPT"] = job.load_script
+    if start_at_ms is not None:
+        env["LOAD_PROFILE_START_MS"] = str(start_at_ms)
+        env["LOAD_PROFILE_SCALE"] = str(job.duration_scale)
     run_command(
         compose_args(root, job.stack, "--profile", "load", "up", "-d", "k6", context=context),
         cwd=root,
@@ -550,24 +567,51 @@ def start_load(root: Path, job: DatasetJob, rps: int, context: RunContext | None
     )
 
 
-def stop_load(root: Path, stack: str, context: RunContext | None = None) -> None:
+def check_load_running(root: Path, stack: str, context: RunContext | None = None) -> None:
     env = context.environment() if context else None
+    result = run_command(
+        compose_args(root, stack, "--profile", "load", "ps", "--all", "--quiet", "k6", context=context),
+        cwd=root,
+        env=env,
+        capture=True,
+    )
+    container_id = result.stdout.strip()
+    if not container_id:
+        raise RuntimeError("load generator container is missing")
+    result = run_command(
+        ["docker", "inspect", "--format", "{{json .State}}", container_id],
+        cwd=root,
+        env=env,
+        capture=True,
+    )
+    state = json.loads(result.stdout)
+    if not state["Running"]:
+        raise RuntimeError(
+            f"load generator is not running (status: {state['Status']}, exit code: {state['ExitCode']})"
+        )
+
+
+def stop_load(
+    root: Path, stack: str, context: RunContext | None = None, runs_dir: Path | None = None,
+) -> None:
+    env = context.environment() if context else None
+    errors = []
     try:
         run_command(compose_args(root, stack, "--profile", "load", "stop", "k6", context=context), cwd=root, env=env)
-    except subprocess.CalledProcessError:
-        pass
+    except (subprocess.CalledProcessError, OSError) as exc:
+        errors.append(str(exc))
     try:
         run_command(compose_args(root, stack, "--profile", "load", "rm", "-f", "k6", context=context), cwd=root, env=env)
-    except subprocess.CalledProcessError:
-        pass
+    except (subprocess.CalledProcessError, OSError) as exc:
+        errors.append(str(exc))
     try:
         load_end = [
             sys.executable,
             "-m",
             "sre_pca.runs",
         ]
-        if context is not None:
-            load_end += ["--runs-dir", str(context.runs_dir)]
+        if context is not None or runs_dir is not None:
+            load_end += ["--runs-dir", str(context.runs_dir if context else runs_dir)]
         load_end += ["load-end"]
         if context is not None:
             load_end += ["--run-id", context.run_label]
@@ -576,8 +620,10 @@ def stop_load(root: Path, stack: str, context: RunContext | None = None) -> None
             cwd=root,
             env=context.service_environment() if context else None,
         )
-    except subprocess.CalledProcessError:
-        pass
+    except (subprocess.CalledProcessError, OSError) as exc:
+        errors.append(str(exc))
+    if errors:
+        raise RuntimeError("load cleanup failed: " + "; ".join(errors))
 
 
 def wait_for_prometheus(root: Path, timeout: float = 90.0, url: str = "http://localhost:9090") -> None:
@@ -594,7 +640,11 @@ def wait_for_prometheus(root: Path, timeout: float = 90.0, url: str = "http://lo
     raise RuntimeError("Prometheus did not become ready")
 
 
-def run_scenario(root: Path, job: DatasetJob, seed: int | None, context: RunContext | None = None) -> None:
+def run_scenario(
+    root: Path, job: DatasetJob, seed: int | None, context: RunContext | None = None,
+    runs_dir: Path | None = None,
+    start_at_ms: int | None = None,
+) -> None:
     command = [
         sys.executable,
         "-m",
@@ -602,12 +652,14 @@ def run_scenario(root: Path, job: DatasetJob, seed: int | None, context: RunCont
         "--profile",
         job.profile,
         "--runs-dir",
-        str(context.runs_dir if context else runs.RUNS_DIR),
+        str(context.runs_dir if context else (runs_dir or runs.RUNS_DIR)),
         "--duration-scale",
         str(job.duration_scale),
     ]
     if seed is not None:
         command += ["--seed", str(seed)]
+    if start_at_ms is not None:
+        command += ["--start-at-ms", str(start_at_ms)]
     command += list(job.scenario_extra)
     run_command(command, cwd=root, env=context.service_environment() if context else None)
 
@@ -622,9 +674,11 @@ def run_analysis(
     job: DatasetJob,
     report_root: Path,
     context: RunContext | None = None,
+    runs_dir: Path | None = None,
+    prom_url: str = "http://localhost:9090",
 ) -> list[str]:
     dirs = []
-    runs_dir = context.runs_dir if context else runs.RUNS_DIR
+    runs_dir = context.runs_dir if context else (runs_dir or runs.RUNS_DIR)
     env = context.service_environment() if context else None
     analyses = list(job.analyses)
     for index, analysis in enumerate(analyses, start=1):
@@ -643,7 +697,7 @@ def run_analysis(
                 "--runs-dir",
                 str(runs_dir),
                 "--prom-url",
-                context.prometheus_url if context else "http://localhost:9090",
+                context.prometheus_url if context else prom_url,
                 "--step",
                 job.step,
                 "--features",
@@ -681,7 +735,7 @@ def run_analysis(
                         "--runs-dir",
                         str(runs_dir),
                         "--prom-url",
-                        context.prometheus_url if context else "http://localhost:9090",
+                        context.prometheus_url if context else prom_url,
                         "--user-dir",
                         user_dir,
                         "--morning-dir",
@@ -724,11 +778,14 @@ def run_analysis(
                         "--runs-dir",
                         str(runs_dir),
                         "--prom-url",
-                        context.prometheus_url if context else "http://localhost:9090",
+                        context.prometheus_url if context else prom_url,
                         "--features",
                         "morning",
-                        "--train-chapters",
-                        "baseline",
+                        *(
+                            ["--train-chapters", job.archetype_train_chapters]
+                            if job.archetype_train_chapters
+                            else []
+                        ),
                         "--compare-refit",
                         "--n-archetypes",
                         "3",
@@ -763,6 +820,11 @@ def new_ledger(batch_id: str, preset: str, jobs: list[DatasetJob], args: argpars
         central_url=getattr(args, "central_url", None),
         central_port=getattr(args, "central_port", 9099),
         base_port=getattr(args, "base_port", 11000),
+        isolated=getattr(args, "isolated", False) or getattr(args, "parallel", 1) > 1
+        or getattr(args, "collector_mode", "none") != "none",
+        runs_dir=getattr(args, "runs_dir", None),
+        prom_url=getattr(args, "prom_url", None),
+        step=getattr(args, "step", None),
         jobs=[
             BatchJobEntry(name=job.name, module=job.module, profile=job.profile, stack=job.stack)
             for job in jobs
@@ -783,6 +845,7 @@ def start_central_collector(
     config_dir: Path,
     contexts: list[RunContext],
     args: argparse.Namespace,
+    project: str,
 ) -> None:
     config_dir.mkdir(parents=True, exist_ok=True)
     (config_dir / "prometheus.yml").write_text(
@@ -795,18 +858,32 @@ def start_central_collector(
     env = dict(os.environ)
     env["CENTRAL_CONFIG_DIR"] = str(config_dir)
     env["CENTRAL_PROMETHEUS_PORT"] = str(args.central_port)
+    env["CENTRAL_PROMETHEUS_NAME"] = f"{project}-prometheus"
     run_command(
-        ["docker", "compose", "-p", "sre-pca-central", "-f", "docker-compose.central.yml", "up", "-d"],
+        ["docker", "compose", "-p", project, "-f", "docker-compose.central.yml", "up", "-d"],
         cwd=root,
         env=env,
     )
     wait_for_prometheus(root, url=args.central_url)
 
 
-def stop_central_collector(root: Path) -> None:
-    run_command(
-        ["docker", "compose", "-p", "sre-pca-central", "-f", "docker-compose.central.yml", "down"],
+def check_collector_available(root: Path, project: str) -> None:
+    result = run_command(
+        ["docker", "ps", "--all", "--filter", f"label=com.docker.compose.project={project}", "--format", "{{.ID}}"],
         cwd=root,
+        capture=True,
+    )
+    if result.stdout.strip():
+        raise RuntimeError(f"central collector project {project} already exists; stop it before resuming")
+
+
+def stop_central_collector(root: Path, project: str) -> None:
+    env = dict(os.environ)
+    env["CENTRAL_PROMETHEUS_NAME"] = f"{project}-prometheus"
+    run_command(
+        ["docker", "compose", "-p", project, "-f", "docker-compose.central.yml", "down"],
+        cwd=root,
+        env=env,
     )
 
 
@@ -919,11 +996,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--resume", default=None)
     parser.add_argument("--batch-id", default=None)
     parser.add_argument("--rps", type=int, default=20)
-    parser.add_argument("--duration-scale", type=float, default=1.0)
-    parser.add_argument("--step", default="15s")
-    parser.add_argument("--runs-dir", default=str(runs.RUNS_DIR))
+    parser.add_argument("--duration-scale", type=float, default=None)
+    parser.add_argument("--step", default=None, help="override each job's sampling step")
+    parser.add_argument("--runs-dir", default=None)
     parser.add_argument("--reports-dir", default="reports/dataset-batches")
-    parser.add_argument("--prom-url", default="http://localhost:9090")
+    parser.add_argument("--prom-url", default=None)
     parser.add_argument("--warmup", type=float, default=15.0)
     parser.add_argument("--stop-on-error", action="store_true")
     parser.add_argument("--keep-stack", action="store_true")
@@ -944,6 +1021,34 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def configured_job(job: DatasetJob, args: argparse.Namespace) -> DatasetJob:
+    scale = (
+        args.duration_scale
+        if job.profile not in {"default", "long", "dependencies", "dependencies-long"}
+        else job.duration_scale
+    )
+    step = args.step or ("5s" if job.module == "module5" and scale < 0.5 else job.step)
+    if job.module == "module5" and not args.skip_analysis:
+        seconds = runs.parse_duration(step).total_seconds()
+        if seconds < 5 or 600 * scale / seconds < 20:
+            raise ValueError(
+                f"{job.name}: baseline needs at least 20 samples at the 5s scrape resolution; "
+                "adjust --step or --duration-scale"
+            )
+    load_duration = job.load_duration
+    if job.module == "module5":
+        required = 3600 * scale + max(0.0, getattr(args, "warmup", 15.0)) + 30 + 300
+        if runs.parse_duration(load_duration).total_seconds() < required:
+            load_duration = f"{math.ceil(required)}s"
+    return replace(job, duration_scale=scale, step=step, load_duration=load_duration)
+
+
+def profile_start_ms(job: DatasetJob, warmup: float) -> int | None:
+    if job.module != "module5":
+        return None
+    return int((time.time() + max(0.0, warmup) + 30.0) * 1000)
+
+
 def run_job_isolated(
     root: Path,
     ledger: BatchLedger,
@@ -953,7 +1058,7 @@ def run_job_isolated(
     args: argparse.Namespace,
     ledger_lock: threading.Lock,
 ) -> None:
-    job = replace(JOBS[entry.name], duration_scale=args.duration_scale, step=args.step)
+    job = configured_job(JOBS[entry.name], args)
     entry.status = "running"
     entry.started_at = utc_now()
     entry.finished_at = None
@@ -965,8 +1070,14 @@ def run_job_isolated(
     with ledger_lock:
         write_ledger(batch_ledger, ledger)
 
+    failure: Exception | None = None
+    stack_attempted = False
+    load_attempted = False
     try:
         write_source_config(root, context, job, args.collector_mode, args.central_url)
+        stack_attempted = True
+        stack_up(root, job.stack, context)
+        wait_for_prometheus(root, url=context.prometheus_url)
         manifest_load = begin_load(root, job, args.rps, context)
         actual_run_id = str(manifest_load["run_id"])
         manifest_path = context.runs_dir / f"{actual_run_id}.json"
@@ -977,11 +1088,14 @@ def run_job_isolated(
         manifest["compose_project"] = context.project
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-        stack_up(root, job.stack, context)
-        wait_for_prometheus(root, url=context.prometheus_url)
-        start_load(root, job, args.rps, context)
-        time.sleep(args.warmup)
-        run_scenario(root, job, seed=None, context=context)
+        load_attempted = True
+        start_at_ms = profile_start_ms(job, args.warmup)
+        start_load(root, job, args.rps, context, start_at_ms)
+        check_load_running(root, job.stack, context)
+        if start_at_ms is None:
+            time.sleep(args.warmup)
+        run_scenario(root, job, seed=None, context=context, start_at_ms=start_at_ms)
+        check_load_running(root, job.stack, context)
         manifest = resolve_latest_run(root, context.runs_dir)
         entry.run_id = manifest["run_id"]
         entry.manifest = str(context.runs_dir / f"{manifest['run_id']}.json")
@@ -993,17 +1107,31 @@ def run_job_isolated(
         entry.status = "done"
         entry.finished_at = utc_now()
     except Exception as exc:
+        failure = exc
         entry.status = "error"
         entry.error = f"{type(exc).__name__}: {exc}"
         entry.finished_at = utc_now()
-        if args.stop_on_error:
-            raise
     finally:
-        stop_load(root, job.stack, context)
-        if not args.keep_stack:
-            stack_down(root, job.stack, context)
+        cleanups = []
+        if load_attempted:
+            cleanups.append(lambda: stop_load(root, job.stack, context))
+        if stack_attempted and not args.keep_stack:
+            cleanups.append(lambda: stack_down(root, job.stack, context))
+        for cleanup in cleanups:
+            try:
+                cleanup()
+            except Exception as exc:
+                failure = failure or exc
+                entry.status = "error"
+                message = f"cleanup: {type(exc).__name__}: {exc}"
+                entry.error = f"{entry.error}; {message}" if entry.error else message
+                entry.finished_at = utc_now()
         with ledger_lock:
             write_ledger(batch_ledger, ledger)
+    if entry.status == "error":
+        print(f"[dataset-builder] {entry.name}: {entry.error}", file=sys.stderr)
+    if failure is not None and args.stop_on_error:
+        raise failure
 
 
 def run_parallel_batch(
@@ -1021,21 +1149,33 @@ def run_parallel_batch(
             root,
             args.base_port,
             batch_ledger.parent,
+            Path(args.runs_dir) if getattr(args, "runs_dir", None) else None,
         )
         for index, job in enumerate(jobs)
     ]
     pending = [(entry, context) for entry, context in zip(ledger.jobs, contexts) if entry.status != "done"]
     ledger_lock = threading.Lock()
     collector_started = False
+    digest = hashlib.sha256(str(batch_ledger.resolve()).encode("utf-8")).hexdigest()[:16]
+    collector_project = ledger.collector_project or f"sre-pca-central-{digest}"
     try:
         if args.collector_mode != "none":
+            if ledger.collector_project is None and any(entry.status == "done" for entry in ledger.jobs):
+                print(
+                    "[dataset-builder] completed jobs from a legacy batch may have central data in "
+                    "the old sre-pca-central volume; it is not included in this batch's collector",
+                    file=sys.stderr,
+                )
+            check_collector_available(root, collector_project)
+            ledger.collector_project = collector_project
+            collector_started = True
             start_central_collector(
                 root,
                 batch_ledger.parent / ledger.batch_id / "central-prometheus",
                 contexts,
                 args,
+                collector_project,
             )
-            collector_started = True
         with ThreadPoolExecutor(max_workers=args.parallel) as pool:
             futures = {
                 pool.submit(
@@ -1053,21 +1193,28 @@ def run_parallel_batch(
             for future in as_completed(futures):
                 try:
                     future.result()
-                except Exception:
+                except Exception as exc:
                     if args.stop_on_error:
                         for other in futures:
                             other.cancel()
                         raise
+                    entry = next(entry for entry in ledger.jobs if entry.name == futures[future])
+                    entry.status = "error"
+                    entry.error = f"{type(exc).__name__}: {exc}"
+                    print(f"[dataset-builder] {entry.name}: {entry.error}", file=sys.stderr)
         ledger.status = "done" if all(entry.status == "done" for entry in ledger.jobs) else "partial"
-    except Exception:
+    except Exception as exc:
         ledger.status = "error"
+        ledger.error = f"{type(exc).__name__}: {exc}"
         raise
     finally:
         try:
             if not args.keep_stack and collector_started:
-                stop_central_collector(root)
-        except Exception:
+                stop_central_collector(root, collector_project)
+        except Exception as exc:
             ledger.status = "error"
+            message = f"collector cleanup: {type(exc).__name__}: {exc}"
+            ledger.error = f"{ledger.error}; {message}" if ledger.error else message
             raise
         finally:
             write_ledger(batch_ledger, ledger)
@@ -1081,13 +1228,17 @@ def main(argv: list[str] | None = None) -> int:
         args.central_url = f"http://localhost:{args.central_port}"
     root = Path(__file__).resolve().parents[2]
     rps = args.rps
-    if args.resume is None and args.preset == "couple-hours" and args.duration_scale == 1.0:
-        args.duration_scale = 0.25
+    if args.resume is None and args.duration_scale is None:
+        args.duration_scale = 0.25 if args.preset == "couple-hours" and not args.profiles else 1.0
 
     if args.resume:
         ledger_path = resolve_resume(root, args.resume)
         ledger = load_ledger(ledger_path)
         batch_ledger = ledger_path
+        old_errors = [entry for entry in ledger.jobs if entry.name == "__batch__"]
+        if old_errors:
+            ledger.error = old_errors[-1].error
+            ledger.jobs = [entry for entry in ledger.jobs if entry.name != "__batch__"]
         jobs = [JOBS[entry.name] for entry in ledger.jobs]
         args.preset = ledger.preset
         rps = ledger.rps or rps
@@ -1098,7 +1249,18 @@ def main(argv: list[str] | None = None) -> int:
         args.central_url = ledger.central_url or args.central_url
         args.central_port = ledger.central_port
         args.base_port = ledger.base_port
+        args.runs_dir = args.runs_dir or ledger.runs_dir
+        args.prom_url = args.prom_url or ledger.prom_url
+        args.step = args.step or ledger.step
+        if ledger.isolated is None:
+            inferred = any(entry.project for entry in ledger.jobs) or ledger.parallel > 1 or ledger.collector_mode != "none"
+            if not inferred and not args.isolated:
+                print("[dataset-builder] legacy ledger has no isolation mode; assuming sequential", file=sys.stderr)
+            args.isolated = args.isolated or inferred
+        else:
+            args.isolated = args.isolated or ledger.isolated
     else:
+        args.prom_url = args.prom_url or "http://localhost:9090"
         jobs = preset_jobs(args.preset, args.profiles)
         batch_id = args.batch_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         ledger_path = Path(args.reports_dir)
@@ -1108,14 +1270,32 @@ def main(argv: list[str] | None = None) -> int:
             batch_ledger = root / ledger_path / f"{batch_id}.json"
         ledger = new_ledger(batch_id, args.preset, jobs, args)
 
-    if args.duration_scale <= 0:
-        raise SystemExit("--duration-scale must be greater than 0")
+    if args.runs_dir:
+        args.runs_dir = str((root / args.runs_dir).resolve())
+    args.prom_url = args.prom_url or "http://localhost:9090"
+    args.rps = rps
+    if not math.isfinite(args.duration_scale) or args.duration_scale <= 0:
+        raise SystemExit("--duration-scale must be finite and greater than 0")
     if args.parallel < 1:
         raise SystemExit("--parallel must be at least 1")
+    if not math.isfinite(args.warmup) or args.warmup < 0:
+        raise SystemExit("--warmup must be finite and not negative")
     isolated = args.isolated or args.parallel > 1 or args.collector_mode != "none"
+    if isolated and args.prom_url != "http://localhost:9090":
+        raise SystemExit("--prom-url cannot be used with isolated jobs; each job has its own Prometheus")
+    try:
+        for job in jobs:
+            configured_job(job, args)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    ledger.isolated = isolated
+    ledger.runs_dir = args.runs_dir
+    ledger.prom_url = args.prom_url
+    ledger.step = args.step
+    ledger.error = None
 
     if args.dry_run:
-        print_plan(jobs, args.duration_scale, rps)
+        print_plan([configured_job(job, args) for job in jobs], args.duration_scale, rps)
         if isolated:
             print(
                 f"Execution mode: isolated project-per-run; parallel={args.parallel}; "
@@ -1124,9 +1304,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if not args.skip_preflight:
-        problems = preflight(root, args.central_url if isolated and args.collector_mode != "none" else args.prom_url)
-        if isolated:
-            problems = [problem for problem in problems if "Prometheus not" not in problem]
+        problems = preflight(root, args.prom_url)
         if problems:
             for problem in problems:
                 print(f"[dataset-builder] {problem}", file=sys.stderr)
@@ -1136,74 +1314,87 @@ def main(argv: list[str] | None = None) -> int:
     if isolated:
         return run_parallel_batch(root, batch_ledger, ledger, jobs, args)
     active_stack: str | None = None
+    stack_ready = False
+    runs_dir = Path(args.runs_dir) if args.runs_dir else root / runs.RUNS_DIR
+    batch_failure = False
     try:
         for job_entry in ledger.jobs:
             job = JOBS[job_entry.name]
             if job_entry.status == "done":
                 continue
-            job = replace(
-                job,
-                duration_scale=(
-                    args.duration_scale
-                    if job.profile not in {"default", "long", "dependencies", "dependencies-long"}
-                    else job.duration_scale
-                ),
-                step=args.step,
-            )
+            job = configured_job(job, args)
             job_entry.status = "running"
             job_entry.started_at = utc_now()
             job_entry.finished_at = None
             job_entry.error = None
             write_ledger(batch_ledger, ledger)
 
+            load_attempted = False
             try:
-                if active_stack != job.stack:
+                if active_stack != job.stack or not stack_ready:
                     if active_stack is not None:
                         stack_down(root, active_stack)
-                    stack_up(root, job.stack)
                     active_stack = job.stack
-                    wait_for_prometheus(root)
+                    stack_ready = False
+                    stack_up(root, job.stack)
+                    wait_for_prometheus(root, url=args.prom_url)
+                    stack_ready = True
 
-                start_load(root, job, rps)
-                time.sleep(args.warmup)
-                run_scenario(root, job, seed=None)
-                manifest = resolve_latest_run(root)
+                begin_load(root, job, rps, runs_dir=runs_dir)
+                load_attempted = True
+                start_at_ms = profile_start_ms(job, args.warmup)
+                start_load(root, job, rps, start_at_ms=start_at_ms)
+                check_load_running(root, job.stack)
+                if start_at_ms is None:
+                    time.sleep(args.warmup)
+                run_scenario(root, job, seed=None, runs_dir=runs_dir, start_at_ms=start_at_ms)
+                check_load_running(root, job.stack)
+                manifest = resolve_latest_run(root, runs_dir)
                 job_entry.run_id = manifest["run_id"]
-                job_entry.manifest = str(runs.RUNS_DIR / f"{manifest['run_id']}.json")
+                job_entry.manifest = str(runs_dir / f"{manifest['run_id']}.json")
                 report_root = batch_ledger.parent / ledger.batch_id / job.name
                 report_root.mkdir(parents=True, exist_ok=True)
                 if not args.skip_analysis:
-                    job_entry.report_dirs = run_analysis(root, job, report_root)
+                    job_entry.report_dirs = run_analysis(root, job, report_root, runs_dir=runs_dir, prom_url=args.prom_url)
                 job_entry.status = "done"
                 job_entry.finished_at = utc_now()
             except Exception as exc:
                 job_entry.status = "error"
                 job_entry.error = f"{type(exc).__name__}: {exc}"
                 job_entry.finished_at = utc_now()
-                if args.stop_on_error:
-                    ledger.status = "error"
-                    write_ledger(batch_ledger, ledger)
-                    raise
             finally:
-                stop_load(root, job.stack)
+                if load_attempted:
+                    try:
+                        stop_load(root, job.stack, runs_dir=runs_dir)
+                    except Exception as exc:
+                        message = f"cleanup: {type(exc).__name__}: {exc}"
+                        job_entry.error = f"{job_entry.error}; {message}" if job_entry.error else message
+                        job_entry.status = "error"
+                        job_entry.finished_at = utc_now()
                 write_ledger(batch_ledger, ledger)
+            if job_entry.status == "error":
+                print(f"[dataset-builder] {job_entry.name}: {job_entry.error}", file=sys.stderr)
+            if job_entry.status == "error" and args.stop_on_error:
+                ledger.error = job_entry.error
+                batch_failure = True
+                break
     except Exception as exc:
-        ledger.status = "error"
-        ledger.jobs.append(BatchJobEntry(
-            name="__batch__",
-            module="batch",
-            profile="batch",
-            stack=active_stack or "none",
-            status="error",
-            error=f"{type(exc).__name__}: {exc}",
-        ))
-        write_ledger(batch_ledger, ledger)
-        return 1
+        ledger.error = f"{type(exc).__name__}: {exc}"
+        batch_failure = True
     finally:
         if not args.keep_stack and active_stack is not None:
-            stack_down(root, active_stack)
+            try:
+                stack_down(root, active_stack)
+            except Exception as exc:
+                message = f"cleanup: {type(exc).__name__}: {exc}"
+                ledger.error = f"{ledger.error}; {message}" if ledger.error else message
+                batch_failure = True
 
-    ledger.status = "done" if all(entry.status == "done" for entry in ledger.jobs) else "partial"
+    ledger.status = "error" if batch_failure else (
+        "done" if all(entry.status == "done" for entry in ledger.jobs) else "partial"
+    )
+    if ledger.error:
+        print(f"[dataset-builder] batch: {ledger.error}", file=sys.stderr)
     write_ledger(batch_ledger, ledger)
     return 0 if ledger.status == "done" else 1
 

@@ -23,6 +23,15 @@ def test_draws_are_pure_and_widths_stay_in_range():
             assert disk_fraction(seed, name, 1) == disk_fraction(seed, name, 1)
 
 
+def test_explicit_fault_draws_are_reproducible_and_independent():
+    first = Session(1, dict)
+    again = Session(1, dict)
+    draws = [first.explicit_draw("poison", n) for n in range(1, 101)]
+    assert draws == [again.explicit_draw("poison", n) for n in range(1, 101)]
+    assert all(0 <= draw < 1 for draw in draws)
+    assert any(first.fires("poison", n) != (draw < 0.1) for n, draw in enumerate(draws, 1))
+
+
 def test_seeds_disagree_somewhere_in_the_first_256():
     assert any(
         fires(1, name, n) != fires(2, name, n)

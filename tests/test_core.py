@@ -22,6 +22,11 @@ def test_pipeline_detects_injected_faults():
     assert ev["normal (held-out)"] < 0.1
 
 
+def test_pca_rejects_a_single_usable_feature():
+    with pytest.raises(ValueError, match="at least two usable features"):
+        core.fit_pca(pd.DataFrame({"metric": [1.0, 2.0, 3.0]}))
+
+
 def test_inverse_roundtrip_in_pc_plane():
     df, faults, base, model = _fit()
     z = np.array([2.0, -1.0][: model.k])

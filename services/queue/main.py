@@ -66,14 +66,14 @@ class PublishBody(BaseModel):
 @app.post("/publish")
 def publish(body: PublishBody):
     session = _session
+    with state_lock:
+        rate = throttle_rate
     if session is not None:
         n = session.take("publish_throttle")
-        if session.fires("publish_throttle", n):
+        if session.fires("publish_throttle", n) or session.explicit_draw("publish_throttle", n) < rate:
             _note_queue(0)
             raise HTTPException(status_code=429, detail="publish throttled")
     else:
-        with state_lock:
-            rate = throttle_rate
         if rate > 0 and random.random() < rate:
             raise HTTPException(status_code=429, detail="publish throttled")
     message = {"id": body.id, "payload": body.payload, "attempts": 0}

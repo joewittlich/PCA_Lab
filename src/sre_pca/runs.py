@@ -232,7 +232,7 @@ def begin_scenario(root: Path, now: datetime | None = None) -> dict:
 
 
 def record_event(manifest: dict, event: str, root: Path, now: datetime | None = None) -> dict:
-    """Append an event. The first fault ON or regime ON sets ``baseline_end``. Done and interrupted set ``scenario.end``."""
+    """Append an event and update the scenario's baseline and completion times."""
     stamp = iso(now or utcnow())
     manifest.setdefault("events", []).append([stamp, event])
     scenario = manifest.setdefault("scenario", {})
@@ -248,6 +248,9 @@ def record_event(manifest: dict, event: str, root: Path, now: datetime | None = 
     elif event.startswith("interrupted"):
         scenario["end"] = stamp
         scenario["status"] = "interrupted"
+    elif event.startswith("failed"):
+        scenario["end"] = stamp
+        scenario["status"] = "error"
     write_manifest(manifest, root, make_latest=False)
     return manifest
 
