@@ -51,6 +51,10 @@ Module 1 applies this idea to a service. Each row is one time sample. Each colum
 4. **Project and reconstruct.** Project each row onto the kept directions to get its component scores. Combine those directions with the scores to obtain a reconstructed row. Subtract the reconstruction from the standardized row. The differences are its residuals. Square and add them to get reconstruction error, also called squared prediction error (SPE).
 5. **Compare with a training threshold.** The default threshold is the 99th percentile of training reconstruction errors. A row is flagged when its error is greater than the threshold. This percentile describes the training data. Measure the flag rate on separate healthy data before deciding how to use the score. The top contributor is the feature with the largest squared residual. Verify its raw measurement and ask what else could explain it.
 
+The reconstruction score needs at least two usable features. If cleaning leaves only one, the lab
+stops instead of reporting a zero error for every row. Check the missing measurements or choose a
+feature set with enough data, then revisit the same run.
+
 ### Read the formulas
 
 Use row vectors. The training mean is `mu` and the training scale is `sigma`. The columns of `W` are the kept directions, each of length one and at right angles to one another. The superscript T means transpose.

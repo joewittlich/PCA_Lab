@@ -389,6 +389,8 @@ def fit_pca(
     abs_std_floor: float = 1e-3,
 ) -> PCAModel:
     """Standardize on the baseline and fit PCA; keep k PCs reaching var_target (or n_components)."""
+    if df_baseline.shape[1] < 2:
+        raise ValueError("PCA reconstruction error requires at least two usable features")
     mu = df_baseline.mean()
     sd = df_baseline.std(ddof=0)
     # Floor sigma so a metric that is ~constant in baseline (e.g. error_ratio ~ 0) doesn't get a

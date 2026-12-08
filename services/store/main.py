@@ -91,19 +91,19 @@ def _note_read(status: int, pool_wait: float, disk_s: float) -> None:
     session.update(mutate)
 
 
-def _armed_disk(kind: str) -> tuple[bool, float]:
+def _armed_disk(kind: str, rate: float, used: float) -> tuple[bool, float]:
     session = _session
     assert session is not None
     dead = False
     if kind == "read":
         n_dead = session.take("deadlock_read")
         n_disk = session.take("disk_read")
-        dead = session.fires("deadlock_read", n_dead)
+        dead = session.fires("deadlock_read", n_dead) or session.explicit_draw("deadlock_read", n_dead) < rate
         frac = session.disk_fraction("disk_read", n_disk)
     elif kind == "write":
         n_dead = session.take("deadlock_write")
         n_disk = session.take("disk_write")
-        dead = session.fires("deadlock_write", n_dead)
+        dead = session.fires("deadlock_write", n_dead) or session.explicit_draw("deadlock_write", n_dead) < rate
         frac = session.disk_fraction("disk_write", n_disk)
     elif kind == "changes":
         n_disk = session.take("disk_changes")
@@ -111,6 +111,7 @@ def _armed_disk(kind: str) -> tuple[bool, float]:
     else:
         n_disk = session.take("disk_latest")
         frac = session.disk_fraction("disk_latest", n_disk)
+    frac = max(frac, used)
     DISK.set(frac)
     return dead, frac * DISK_S_AT_FULL
 
@@ -142,7 +143,7 @@ def _in_slot(transactional: bool, kind: str = "read") -> tuple[float, float]:
     disk_s = 0.0
     try:
         if session is not None:
-            dead, disk_s = _armed_disk(kind)
+            dead, disk_s = _armed_disk(kind, rate, used)
             if disk_s > 0:
                 time.sleep(disk_s)
             if dead:

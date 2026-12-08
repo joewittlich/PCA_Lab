@@ -129,7 +129,7 @@ for t in json.load(sys.stdin)["data"]["activeTargets"]:
   logs)      compose logs -f "$@" ;;
   load)
     need_docker
-    LOAD_DURATION="${1:-10m}" LOAD_RPS="${2:-20}"
+    export LOAD_DURATION="${1:-10m}" LOAD_RPS="${2:-20}"
     py python -m sre_pca.runs load-start --duration "$LOAD_DURATION" --rps "$LOAD_RPS" \
       || echo "warning: could not write the run manifest" >&2
     set +e
@@ -149,7 +149,7 @@ for t in json.load(sys.stdin)["data"]["activeTargets"]:
     ;;
   load-bg)
     need_docker
-    LOAD_DURATION="${1:-10m}" LOAD_RPS="${2:-20}"
+    export LOAD_DURATION="${1:-10m}" LOAD_RPS="${2:-20}"
     py python -m sre_pca.runs load-start --duration "$LOAD_DURATION" --rps "$LOAD_RPS" \
       || echo "warning: could not write the run manifest" >&2
     compose_stack --profile load up -d k6

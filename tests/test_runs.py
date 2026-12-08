@@ -1,5 +1,6 @@
 """Run manifests: load and scenario metadata, and the analysis window they select."""
 
+import argparse
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -7,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sre_pca import cli, core, runs, scenario
+from sre_pca import cli, core, dataset_builder, runs, scenario
 
 T0 = datetime(2026, 11, 27, 19, 0, tzinfo=timezone.utc)
 
@@ -215,6 +216,41 @@ def test_analyze_run_uses_the_manifest_window(tmp_path, monkeypatch, capsys):
     windows = {row["window"]: row["samples"] for row in summary["detection"]}
     assert windows["after_run"] > 0
     assert "run_id=" in capsys.readouterr().out
+
+
+def test_compressed_module5_baseline_can_train_from_generated_measurements(tmp_path, monkeypatch):
+    runs.begin_load("90m", 20, tmp_path, now=T0)
+    start = T0 + timedelta(seconds=15)
+    manifest = runs.begin_scenario(tmp_path, now=start)
+    manifest["chapters"] = [{
+        "name": "baseline", "start": runs.iso(start), "end": runs.iso(start + timedelta(seconds=150)),
+    }]
+    manifest["scenario"]["end"] = runs.iso(start + timedelta(minutes=15))
+    runs.write_manifest(manifest, tmp_path, make_latest=True)
+
+    def fetch_metrics(minutes=60, step="15s", end=None, queries=None, url=None, start=None):
+        index = pd.date_range(start, end, freq=step)
+        values = np.random.default_rng(42).normal(size=(len(index), 4))
+        return (
+            pd.DataFrame(values, index=index, columns=["a", "b", "c", "d"]),
+            pd.DataFrame(0, index=index, columns=["fault_errors"]),
+        )
+
+    monkeypatch.setattr(core.prom, "is_up", lambda *args, **kwargs: True)
+    monkeypatch.setattr(core.prom, "fetch_metrics", fetch_metrics)
+    job = dataset_builder.configured_job(
+        dataset_builder.JOBS["module5-saturation"],
+        argparse.Namespace(duration_scale=0.25, step=None, skip_analysis=False),
+    )
+    reports = tmp_path / "out"
+    assert cli.main([
+        "--source", "prometheus", "--run", "latest", "--runs-dir", str(tmp_path),
+        "--train-chapters", "baseline", "--step", job.step, "--compare-refit", "--reports-dir", str(reports),
+    ]) == 0
+    summary = json.loads((reports / "summary.json").read_text(encoding="utf-8"))
+    assert summary["baseline_rule"] == "chapters"
+    frozen = json.loads((reports / "frozen_model.json").read_text(encoding="utf-8"))
+    assert frozen["meta"]["n_baseline"] == 30
 
 
 def test_minutes_lookback_still_ends_at_now(tmp_path):

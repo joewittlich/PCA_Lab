@@ -53,29 +53,17 @@ def _reject(on: bool) -> None:
 
 def _mint(previous: str | None) -> dict:
     session = _session
+    with state_lock:
+        failing = refresh_fail or (previous is not None and previous not in tokens)
     if session is not None:
         stream = "auth_refresh" if previous else "auth_issue"
         n = session.take(stream)
-        if session.fires(stream, n):
-            _note_auth("refresh_fail" if previous else "issue_fail")
-            REFRESH.labels(result="fail").inc()
-            raise HTTPException(status_code=401, detail="token refresh failed")
-        _note_auth("refresh_ok")
-        token = secrets.token_hex(8)
-        expires = time.time() + TTL_S
-        with state_lock:
-            if previous:
-                tokens.pop(previous, None)
-            tokens[token] = expires
-        REFRESH.labels(result="ok").inc()
-        return {"token": token, "expires_in": TTL_S}
-    with state_lock:
-        failing = refresh_fail
-        if previous is not None and previous not in tokens and not failing:
-            failing = True
+        failing = failing or session.fires(stream, n)
     if failing:
+        _note_auth("refresh_fail" if previous else "issue_fail")
         REFRESH.labels(result="fail").inc()
         raise HTTPException(status_code=401, detail="token refresh failed")
+    _note_auth("refresh_ok")
     token = secrets.token_hex(8)
     expires = time.time() + TTL_S
     with state_lock:

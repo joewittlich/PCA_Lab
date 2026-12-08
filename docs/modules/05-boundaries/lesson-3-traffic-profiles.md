@@ -13,6 +13,11 @@ request-mix shift, capacity saturation, or a clustered error storm?
 Each profile keeps the morning pipeline and entropy components. Each one changes the arrival shape,
 work mix, or mechanism schedule. The learner should not infer that two runs are comparable only
 because the report uses the same feature set.
+Explicit chapter faults act alongside seeded entropy, rather than replacing it. The seed and the
+fault schedule help explain the recorded outcomes; check the raw service evidence before attributing
+an error to either source. In the spike and error-storm profiles, the load generator reads the
+client-retry setting and retries a failed request up to twice. Compare request attempts with
+caller-visible failures when revisiting those chapters.
 
 ## Run card
 
@@ -33,6 +38,11 @@ Every profile has:
 - A run ID and named chapters.
 - A `morning-user` and `morning` replay path.
 - Frozen-versus-refit PCA and optional archetype views.
+
+The pipeline is on during the baseline; seeded entropy starts afterward. In `files-storm`, the
+files service draws independently for 60% errors and 50% throttling. An error takes precedence
+if both draw, so without entropy about 20% of attempts are throttled. Compare the observed
+responses with those settings: retries and seeded entropy can change caller-visible results.
 
 ## What you need
 
@@ -132,6 +142,9 @@ Record:
 
 Use [the Module 5 explorer notebook](../../../notebooks/module5_explorer.ipynb) after making the
 first pass. It reads frozen/refit PCA, archetype, and diversity reports for the selected run.
+When using a builder-generated compressed run, compare the chapter timestamps with the traffic
+measurements from that same run. The builder scales the load profile and chapter timeline together;
+the shorter run is not equivalent to a full-duration lesson.
 
 ## 3. Revisit the same run
 

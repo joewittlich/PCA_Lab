@@ -195,6 +195,11 @@ stack, load script, load duration, scenario profile, and estimated scenario time
 The duration scale shortens chapter time in the generated evidence. It does not make that evidence
 equivalent to a full-duration lesson. Use full duration for final facilitator recordings and a
 compressed preset for setup, teaching practice, or repeatable smoke data.
+For Module 5 batches, the builder starts the load profile and scenario on the same scheduled clock,
+scales both timelines, and leaves 30 seconds in addition to the requested warmup for startup.
+The compressed baseline uses a 5-second query step. The builder checks whether the selected step and
+baseline duration can provide at least 20 samples at the 5-second scrape interval; missing data can
+still leave too few usable samples when the report is built.
 
 The batch writes a ledger under `reports/dataset-batches/`. Resume an interrupted batch with:
 
@@ -205,6 +210,18 @@ uv run sre-build-datasets --resume latest
 The ledger records each run ID, manifest path, report directories, status, and error. The tool
 stops the load after each scenario and switches Compose stacks as jobs require. It does not delete
 Prometheus or Grafana volumes.
+Use `--runs-dir` to choose a manifest root and `--prom-url` to choose the sequential Prometheus
+endpoint. Isolated jobs use their own Prometheus endpoints and put runs below the chosen root by
+batch and job. Relative manifest paths are resolved from the repository root. The builder checks
+that k6 is running after startup and after the scenario; an exited or missing load generator fails
+the job, even with `--skip-analysis`. `--step` overrides each job's default sampling step. List each
+selected job only once.
+
+When the optional archetype dependency is installed, entropy jobs also produce archetype reports.
+Module 5 fits their frozen boundary on the named `baseline` chapter. Module 4's chaos run has no
+such chapter, so its fit uses the automatic baseline rule, as its PCA reports do. Check
+`baseline_rule` in the archetype summary: a `first_fraction` fit can include unlabeled chaos and
+is not necessarily a healthy reference.
 
 If a job fails, the batch status is `partial` when the remaining jobs are allowed to continue.
 With `--stop-on-error`, the status is `error`; already-running parallel jobs may finish before the
@@ -240,8 +257,19 @@ Use one of these collector choices:
 `http://localhost:9099/api/v1/write`. `--collector-mode federation` keeps the sources independent
 and lets the central Prometheus scrape each source's `/federate` endpoint.
 
-The central collector is started with remote-write receive enabled. Its data persists in the
-`sre-pca-central` Compose project. Query centrally by run:
+The central collector is started with remote-write receive enabled. Each batch has its own Compose
+project and persistent volume; its project name is recorded as `collector_project` in the batch
+ledger. Resuming the same batch reuses that volume. If a collector was left running with
+`--keep-stack`, stop that batch's project before resuming:
+
+```bash
+docker compose -p <collector_project> -f docker-compose.central.yml down
+```
+
+This does not delete its volume. Data from older batches using the shared `sre-pca-central` project
+remains in that project's volume; it is not automatically combined with a new batch's volume.
+Use `--keep-stack` when you want to query the central collector after a batch finishes. Query the
+running collector by run:
 
 ```text
 run_id=\"batch-module5-saturation\"

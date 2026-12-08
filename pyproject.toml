@@ -21,7 +21,7 @@ extras = ["plotly>=5.20", "polars>=1.0", "duckdb>=1.0"]
 archetypes = ["partipy>=0.1"]
 
 [dependency-groups]
-dev = ["pytest>=8", "nbclient>=0.10", "nbformat>=5.10", "ruff>=0.6"]
+dev = ["pytest>=8", "nbclient>=0.10", "nbformat>=5.10", "ruff>=0.6", "fastapi==0.115.5"]
 
 [project.scripts]
 sre-pca = "sre_pca.cli:main"

@@ -37,12 +37,20 @@ def _mark() -> None:
 
 def _maybe_fail(op: str) -> None:
     session = _session
+    with state_lock:
+        error = error_rate
+        throttle = throttle_rate
+        missing = missing_rate
     if session is not None:
         streams = (f"files_{op}_500", f"files_{op}_429", f"files_{op}_404")
         drawn = [(name, session.take(name)) for name in streams]
         import entropy_draw
 
-        code = entropy_draw.decide_files(*(session.fires(name, n) for name, n in drawn))
+        code = entropy_draw.decide_files(
+            session.explicit_draw(*drawn[0]) < error or session.fires(*drawn[0]),
+            session.explicit_draw(*drawn[1]) < throttle or session.fires(*drawn[1]),
+            session.explicit_draw(*drawn[2]) < missing or session.fires(*drawn[2]),
+        )
         if code == 500:
             raise HTTPException(status_code=500, detail="files failed")
         if code == 429:
@@ -50,16 +58,11 @@ def _maybe_fail(op: str) -> None:
         if code == 404:
             raise HTTPException(status_code=404, detail="files missing")
         return
-    with state_lock:
-        error = error_rate
-        throttle = throttle_rate
-        missing = missing_rate
-    roll = random.random()
-    if error > 0 and roll < error:
+    if error > 0 and random.random() < error:
         raise HTTPException(status_code=500, detail="files failed")
-    if throttle > 0 and roll < throttle:
+    if throttle > 0 and random.random() < throttle:
         raise HTTPException(status_code=429, detail="files throttled")
-    if missing > 0 and roll < missing:
+    if missing > 0 and random.random() < missing:
         raise HTTPException(status_code=404, detail="files missing")
 
 

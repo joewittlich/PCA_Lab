@@ -99,6 +99,9 @@ Set a fault or a module-specific state:
 .\scripts\lab.ps1 fault reset
 ```
 
+Reset also clears faults on available morning services. Unavailable morning services do not block
+one another; an HTTP error returned by a reachable service is reported.
+
 Use the script usage text for module-specific fault names:
 
 ```bash

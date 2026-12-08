@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import sys
 import types
 
@@ -6,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sre_pca import archetypes
+from sre_pca import archetypes, core, dataset_builder, runs
 
 
 class FakeAA:
@@ -121,6 +122,63 @@ def test_archetype_cli_writes_frozen_and_refit_reports(tmp_path):
     assert "frozen_fingerprint" in summary
     assert "refit_fingerprint" in summary
     assert "boundary_status_changed" in scores
+
+
+@pytest.mark.parametrize(
+    ("job_name", "chapters", "baseline_rule", "train_chapters", "baseline_rows", "error"),
+    [
+        ("module4-chaos", ["chaos"], "first_fraction", None, 48, None),
+        ("module5-tide", ["baseline", "tide-rise"], "chapters", ["baseline"], 30, None),
+        ("module5-tide", ["tide-rise"], None, None, None, "unknown chapter 'baseline'"),
+    ],
+)
+def test_dataset_builder_uses_the_run_training_window_for_archetypes(
+    tmp_path, monkeypatch, job_name, chapters, baseline_rule, train_chapters, baseline_rows, error
+):
+    index = pd.date_range("2026-01-01T00:00:00Z", periods=120, freq="15s")
+    values = np.random.default_rng(42).normal(size=(len(index), 3))
+    frame = pd.DataFrame(values, index=index, columns=["a", "b", "c"])
+    faults = pd.DataFrame(0, index=index, columns=["fault_errors"])
+    manifest = {
+        "run_id": "test-run",
+        "load": {"start": index[0].isoformat()},
+        "scenario": {"start": index[0].isoformat(), "end": index[-1].isoformat()},
+        "chapters": [
+            {"name": name, "start": index[start].isoformat(), "end": index[end].isoformat()}
+            for name, start, end in (
+                [(chapters[0], 0, 119)]
+                if len(chapters) == 1
+                else [(chapters[0], 0, 30), (chapters[1], 30, 119)]
+            )
+        ],
+        "entropy": {"seed": "1"},
+    }
+    fake = types.ModuleType("partipy")
+    fake.__dict__["AA"] = FakeAA
+    monkeypatch.setitem(sys.modules, "partipy", fake)
+    monkeypatch.setattr(dataset_builder.importlib.util, "find_spec", lambda _name: True)
+    monkeypatch.setattr(runs, "resolve_run", lambda *_args, **_kwargs: manifest)
+    monkeypatch.setattr(core, "load_metrics", lambda *_args, **_kwargs: (frame, faults, "prometheus"))
+
+    def run_command(command, **_kwargs):
+        if "sre_pca.archetypes" in command:
+            assert archetypes.main(command[3:]) == 0
+
+    monkeypatch.setattr(dataset_builder, "run_command", run_command)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            dataset_builder.run_analysis(tmp_path, dataset_builder.JOBS[job_name], tmp_path)
+        return
+    dataset_builder.run_analysis(tmp_path, dataset_builder.JOBS[job_name], tmp_path)
+
+    summary = json.loads((tmp_path / "archetypes" / "summary.json").read_text(encoding="utf-8"))
+    assert summary["run_id"] == "test-run"
+    assert summary["baseline_rule"] == baseline_rule
+    assert summary["train_chapters"] == train_chapters
+    assert summary["refit_rule"] == "all_rows"
+    model = json.loads((tmp_path / "archetypes" / "frozen_archetypes.json").read_text(encoding="utf-8"))
+    assert model["meta"]["n_baseline"] == baseline_rows
+    assert len(pd.read_csv(tmp_path / "archetypes" / "archetype_scores.csv")) == len(index)
 
 
 def test_robust_partipy_fit_disables_early_stopping(monkeypatch):

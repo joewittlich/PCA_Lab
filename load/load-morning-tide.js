@@ -2,6 +2,7 @@
 // Set LOAD_SCRIPT=/scripts/load-morning-tide.js for this run.
 import http from 'k6/http';
 import { check } from 'k6';
+import { profileSeconds } from './profile-clock.js';
 
 const CATALOG = __ENV.CATALOG_URL || 'http://catalog:8000';
 const CHECKOUT = __ENV.CHECKOUT_URL || 'http://checkout:8000';
@@ -23,10 +24,8 @@ export const options = {
   summaryTrendStats: ['avg', 'p(50)', 'p(95)', 'p(99)', 'max'],
 };
 
-const start = Date.now();
-
 export default function () {
-  const elapsed = (Date.now() - start) / 1000;
+  const elapsed = profileSeconds();
   const cycle = 900;
   const tide = 0.5 + 0.5 * Math.sin((2 * Math.PI * elapsed) / cycle - Math.PI / 2);
   const target = BASE_RPS * (0.35 + 1.15 * tide);

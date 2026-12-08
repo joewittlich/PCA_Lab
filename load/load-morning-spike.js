@@ -1,7 +1,8 @@
 // Module 5: launch spike and thundering herd.
 // Set LOAD_SCRIPT=/scripts/load-morning-spike.js for this run.
-import http from 'k6/http';
 import { check } from 'k6';
+import { profileSeconds } from './profile-clock.js';
+import { getWithRetries } from './profile-retries.js';
 
 const CATALOG = __ENV.CATALOG_URL || 'http://catalog:8000';
 const CHECKOUT = __ENV.CHECKOUT_URL || 'http://checkout:8000';
@@ -23,8 +24,6 @@ export const options = {
   summaryTrendStats: ['avg', 'p(50)', 'p(95)', 'p(99)', 'max'],
 };
 
-const start = Date.now();
-
 function targetAt(elapsedMinutes) {
   if (elapsedMinutes < 20) return BASE_RPS;
   if (elapsedMinutes < 30) return BASE_RPS * 5;
@@ -34,7 +33,7 @@ function targetAt(elapsedMinutes) {
 }
 
 export default function () {
-  const elapsedMinutes = (Date.now() - start) / 60000;
+  const elapsedMinutes = profileSeconds() / 60;
   const upper = BASE_RPS * 6;
   const keep = Math.min(1, targetAt(elapsedMinutes) / upper);
   if (Math.random() > keep) return;
@@ -44,11 +43,11 @@ export default function () {
   const opts = { timeout: '10s' };
   let response;
   if (roll < (surge ? 0.30 : 0.50)) {
-    response = http.get(`${CATALOG}/api/item?id=hot-1`, { ...opts, tags: { name: 'catalog-item' } });
+    response = getWithRetries(`${CATALOG}/api/item?id=hot-1`, { ...opts, tags: { name: 'catalog-item' } });
   } else if (roll < (surge ? 0.45 : 0.82)) {
-    response = http.get(`${CATALOG}/api/latest`, { ...opts, tags: { name: 'catalog-latest' } });
+    response = getWithRetries(`${CATALOG}/api/latest`, { ...opts, tags: { name: 'catalog-latest' } });
   } else {
-    response = http.get(`${CHECKOUT}/api/checkout?id=hot-1`, { ...opts, tags: { name: 'checkout' } });
+    response = getWithRetries(`${CHECKOUT}/api/checkout?id=hot-1`, { ...opts, tags: { name: 'checkout' } });
   }
   check(response, { 'status is 2xx or caller-visible 4xx/5xx': (res) => res.status > 0 });
 }

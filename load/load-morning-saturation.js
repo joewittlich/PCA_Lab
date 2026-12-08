@@ -2,6 +2,7 @@
 // Set LOAD_SCRIPT=/scripts/load-morning-saturation.js for this run.
 import http from 'k6/http';
 import { check } from 'k6';
+import { profileSeconds } from './profile-clock.js';
 
 const CATALOG = __ENV.CATALOG_URL || 'http://catalog:8000';
 const CHECKOUT = __ENV.CHECKOUT_URL || 'http://checkout:8000';
@@ -23,8 +24,6 @@ export const options = {
   summaryTrendStats: ['avg', 'p(50)', 'p(95)', 'p(99)', 'max'],
 };
 
-const start = Date.now();
-
 function targetAt(elapsedMinutes) {
   if (elapsedMinutes < 10) return BASE_RPS * 0.5;
   if (elapsedMinutes < 22) return BASE_RPS * (0.5 + (elapsedMinutes - 10) / 12);
@@ -35,7 +34,7 @@ function targetAt(elapsedMinutes) {
 }
 
 export default function () {
-  const elapsedMinutes = (Date.now() - start) / 60000;
+  const elapsedMinutes = profileSeconds() / 60;
   const upper = BASE_RPS * 5;
   const keep = Math.min(1, targetAt(elapsedMinutes) / upper);
   if (Math.random() > keep) return;
