@@ -47,6 +47,30 @@
     th {
       background: #e7f2eb;
     }
+    @media screen and (max-width: 30rem) {
+      #second-pass table, #second-pass caption, #second-pass tbody,
+      #second-pass tr, #second-pass th { display: block; }
+      #second-pass thead {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      #second-pass tr + tr { margin-block-start: 1rem; }
+      #second-pass td {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        column-gap: .75rem;
+        white-space: nowrap;
+      }
+      #second-pass td::before {
+        content: attr(data-label) / "";
+        font-weight: 600;
+        white-space: normal;
+      }
+    }
   </style>
 </head>
 <body>
@@ -79,8 +103,8 @@
         <caption data-key="boundary.comparison">Model results for the second sample (rounded)</caption>
         <thead><tr><th scope="col" data-key="boundary.model">Model</th><th scope="col" data-key="boundary.score">Reconstruction error</th><th scope="col" data-key="boundary.threshold">Threshold</th><th scope="col" data-key="boundary.status">Status</th></tr></thead>
         <tbody>
-          <tr><th scope="row" data-key="boundary.frozen">Frozen</th><td>10578.016</td><td>1.230</td><td><code>outside</code></td></tr>
-          <tr><th scope="row" data-key="boundary.refit">Refit</th><td>0.888</td><td>7.681</td><td><code>inside</code></td></tr>
+          <tr><th scope="row" data-key="boundary.frozen">Frozen</th><td data-label="Reconstruction error">10578.016</td><td data-label="Threshold">1.230</td><td data-label="Status"><code>outside</code></td></tr>
+          <tr><th scope="row" data-key="boundary.refit">Refit</th><td data-label="Reconstruction error">0.888</td><td data-label="Threshold">7.681</td><td data-label="Status"><code>inside</code></td></tr>
         </tbody>
       </table>
     </details>
