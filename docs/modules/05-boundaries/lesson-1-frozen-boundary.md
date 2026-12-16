@@ -11,6 +11,8 @@ What is different between keeping an old PCA convention fixed and allowing a lat
 
 Open the [five-minute saved comparison](en-US/saved-comparison.html) to practice both passes before you generate a report. You only need a browser.
 
+Then try [When the model learns the incident](en-US/incident.html) with measurements from a live Saturation run.
+
 ## Run card
 
 | Setting | Value |

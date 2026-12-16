@@ -164,6 +164,10 @@ label {
   font-weight: 650;
 }
 
+pre {
+  overflow-x: auto;
+}
+
 code,
 kbd {
   font-family: Consolas, monospace;

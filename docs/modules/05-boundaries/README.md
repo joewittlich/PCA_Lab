@@ -32,6 +32,7 @@ An archetype boundary answers a different geometry question. It asks whether a r
 |---|---|---|
 | [Lesson 1: frozen versus refit](lesson-1-frozen-boundary.md) | Live or offline lesson | Compare a frozen PCA boundary with a bulk refit |
 | [One reading, two models](en-US/saved-comparison.html) | Saved Lesson 1 exercise | Practice a handoff in a browser with two samples from a synthetic report |
+| [When the model learns the incident](en-US/incident.html) | Saved Saturation exercise | Decide whether to close an incident using request times, server errors and two PCA results |
 | [Lesson 2: archetypes and diversity](lesson-2-archetypes-diversity.md) | Optional experimental lesson | Compare PartTI/archetype geometry and sidecar diversity |
 | [Lesson 3: traffic profiles](lesson-3-traffic-profiles.md) | Live module 5 lesson | Compare tide, spike, routing mix, saturation, and error-storm envelopes |
 | [Module 5 explorer notebook](../../../notebooks/module5_explorer.ipynb) | Saved-report notebook | Visualize PCA, archetypes, raw evidence, status changes, and mechanism diversity together |
